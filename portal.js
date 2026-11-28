@@ -66,17 +66,14 @@ function getRealWebRTCIP() {
             pc.onicecandidate = function(ice) {
                 if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                 var match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                if (match && match[1]) {
-                    var candidateIp = match[1];
+                if (match && match[0]) {
+                    var candidateIp = match[0];
                     if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(candidateIp)) {
                         foundIp = candidateIp;
                     }
                 }
             };
-            setTimeout(function() {
-                try { pc.close(); } catch (e) {}
-                resolve(foundIp);
-            }, 1200);
+            setTimeout(function() { try { pc.close(); } catch (e) {} resolve(foundIp); }, 1200);
         } catch (e) { resolve(''); }
     });
 }
@@ -179,6 +176,7 @@ function sendChatReply() {
 }
 
 var currentAdminPass = '';
+var cachedDevices = [];
 var keyBuffer = '';
 
 function openAdminModal() {
@@ -197,13 +195,22 @@ var starEl = document.getElementById('star-trigger');
 if (starEl) {
     starEl.addEventListener('click', function() {
         starClicks++;
-        if (starClicks >= 5) {
-            starClicks = 0;
-            openAdminModal();
-        }
+        if (starClicks >= 5) { starClicks = 0; openAdminModal(); }
         setTimeout(function() { starClicks = 0; }, 2500);
     });
 }
+
+document.querySelectorAll('.adm-tab-btn').forEach(function(tabBtn) {
+    tabBtn.addEventListener('click', function() {
+        document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+        this.classList.add('active');
+        var target = this.getAttribute('data-tab');
+        document.getElementById('adm-pane-devices').style.display = (target === 'devices') ? 'block' : 'none';
+        document.getElementById('adm-pane-dialogs').style.display = (target === 'dialogs') ? 'block' : 'none';
+        document.getElementById('adm-pane-control').style.display = (target === 'control') ? 'block' : 'none';
+        if (target === 'dialogs') loadAdminTickets();
+    });
+});
 
 window.toggleBan = function(hash, act) {
     fetch('/api/admin', {
@@ -213,6 +220,59 @@ window.toggleBan = function(hash, act) {
     }).then(function() { loadAdminStats(); });
 };
 
+function renderDevicesList(filterQuery) {
+    var list = document.getElementById('admin-devices-list');
+    var kpiRow = document.getElementById('adm-kpi-row');
+    if (!list) return;
+    list.innerHTML = '';
+
+    var q = (filterQuery || '').toLowerCase().trim();
+    var vpnCount = 0;
+    var bannedCount = 0;
+
+    cachedDevices.forEach(function(d) {
+        if (d.is_banned) bannedCount++;
+        var hasReal = Array.isArray(d.real_ips) && d.real_ips.length > 0;
+        var locsStr = (d.locations || []).join(', ');
+        var tzStr = d.timezone || '';
+        var isVpn = hasReal || ((tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) && (locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1));
+        if (isVpn) vpnCount++;
+    });
+
+    if (kpiRow) {
+        kpiRow.innerHTML =
+            '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#e9d5ff;">' + cachedDevices.length + '</div><div style="font-size:10px;color:#94a3b8;">Устройств</div></div>' +
+            '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#fca5a5;">' + vpnCount + '</div><div style="font-size:10px;color:#94a3b8;">Под VPN</div></div>' +
+            '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#f87171;">' + bannedCount + '</div><div style="font-size:10px;color:#94a3b8;">В бане</div></div>';
+    }
+
+    cachedDevices.forEach(function(d) {
+        var rawSearch = [d.device_hash, d.device, (d.used_ips || []).join(' '), (d.real_ips || []).join(' '), (d.locations || []).join(' ')].join(' ').toLowerCase();
+        if (q && rawSearch.indexOf(q) === -1) return;
+
+        var card = document.createElement('div');
+        card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + (d.is_banned ? '#ef4444' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:12px; font-size:12px;';
+        var btnHtml = d.is_banned
+            ? '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">Разбанить</button>'
+            : '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">⛔️ Бан</button>';
+
+        var realIpsList = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '';
+        var locsStr = (d.locations || []).join(', ');
+        var tzStr = d.timezone || '';
+        var isVpnSuspect = (tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) && (locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1);
+        var vpnBadge = (realIpsList || isVpnSuspect) ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 6px;border-radius:6px;font-size:10px;margin-left:6px;">⚠️ VPN</span>' : '';
+
+        card.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div><strong>' + d.device_hash + '</strong>' + vpnBadge + '</div>' + btnHtml + '</div>' +
+            '<div style="color:#94a3b8;line-height:1.55;">' +
+                '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
+                '🌍 <b>Локация:</b> ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '<br>' +
+                '🌐 <b>Внешний IP:</b> <span style="font-family:monospace;color:#e2e8f0;">' + (d.used_ips || []).join(', ') + '</span>' +
+                (realIpsList ? '<br>🎯 <b>Реальный IP:</b> <span style="font-family:monospace;color:#4ade80;font-weight:700;">' + realIpsList + '</span>' : '') +
+            '</div>';
+        list.appendChild(card);
+    });
+}
 function loadAdminStats() {
     var passInput = document.getElementById('admin-pass-input').value;
     if (passInput) currentAdminPass = passInput;
@@ -229,48 +289,68 @@ function loadAdminStats() {
         errEl.innerText = '';
         document.getElementById('admin-auth-box').style.display = 'none';
         document.getElementById('admin-content-box').style.display = 'block';
-        var list = document.getElementById('admin-devices-list');
-        list.innerHTML = '';
-        (data.devices || []).forEach(function(d) {
-            var card = document.createElement('div');
-            card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + (d.is_banned ? '#ef4444' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:12px; font-size:12px;';
-            var btnHtml = d.is_banned
-                ? '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">Разбанить</button>'
-                : '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">⛔️ Бан</button>';
-
-            var realIpsList = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '';
-            var locsStr = (d.locations || []).join(', ');
-            var tzStr = d.timezone || '';
-            var isVpnSuspect = (tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) &&
-                               (locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1);
-
-            var vpnBadge = (realIpsList || isVpnSuspect)
-                ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 6px;border-radius:6px;font-size:10px;margin-left:6px;">⚠️ VPN / Прокси</span>'
-                : '';
-
-            card.innerHTML =
-                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-                    '<div><strong>' + d.device_hash + '</strong>' + vpnBadge + '</div>' +
-                    btnHtml +
-                '</div>' +
-                '<div style="color:#94a3b8;line-height:1.55;">' +
-                    '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
-                    '🌍 <b>Локация (по IP):</b> ' + locsStr + (tzStr ? ' | 🕒 <b>Время ОС:</b> ' + tzStr : '') + '<br>' +
-                    '🌐 <b>Внешний IP (VPN/Сеть):</b> <span style="font-family:monospace;color:#e2e8f0;">' + (d.used_ips || []).join(', ') + '</span>' +
-                    (realIpsList ? '<br>🎯 <b>Реальный IP (WebRTC Leak):</b> <span style="font-family:monospace;color:#4ade80;font-weight:700;">' + realIpsList + '</span>' : '') +
-                '</div>';
-            list.appendChild(card);
-        });
+        cachedDevices = data.devices || [];
+        var searchEl = document.getElementById('adm-search-input');
+        renderDevicesList(searchEl ? searchEl.value : '');
     })
     .catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
+}
+
+window.sendAdminTicketReply = function(tId) {
+    var inp = document.getElementById('adm-reply-' + tId);
+    if (!inp) return;
+    var txt = inp.value.trim();
+    if (!txt) return;
+    inp.value = '';
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'admin_reply', ticketId: tId, text: txt })
+    }).then(function() { loadAdminTickets(); });
+};
+
+function loadAdminTickets() {
+    var box = document.getElementById('adm-tickets-list');
+    if (!box) return;
+    box.innerHTML = '<div style="color:#94a3b8;font-size:12px;">Загрузка диалогов...</div>';
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'tickets' })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        box.innerHTML = '';
+        if (!data.ok || !Array.isArray(data.messages) || data.messages.length === 0) {
+            box.innerHTML = '<div style="color:#64748b;font-size:12px;">Активных диалогов пока нет</div>';
+            return;
+        }
+        var grouped = {};
+        data.messages.slice().reverse().forEach(function(m) {
+            if (!grouped[m.ticket_id]) grouped[m.ticket_id] = [];
+            grouped[m.ticket_id].push(m);
+        });
+        Object.keys(grouped).reverse().forEach(function(tId) {
+            var msgs = grouped[tId];
+            var card = document.createElement('div');
+            card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid rgba(192,132,252,0.25); border-radius:12px; padding:12px; font-size:12px;';
+            var html = '<div style="font-weight:700;color:#e9d5ff;margin-bottom:8px;">💬 Тикет #' + tId + '</div><div style="max-height:140px;overflow-y:auto;margin-bottom:8px;display:flex;flex-direction:column;gap:4px;">';
+            msgs.forEach(function(m) {
+                var isAdm = m.sender === 'admin';
+                html += '<div style="color:' + (isAdm ? '#c084fc' : '#e2e8f0') + ';"><b>' + (isAdm ? '🛡 Админ:' : '👤 Юзер:') + '</b> ' + m.message_text + '</div>';
+            });
+            html += '</div><div style="display:flex;gap:6px;"><input type="text" id="adm-reply-' + tId + '" placeholder="Ответить пользователю..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;"><button type="button" onclick="sendAdminTicketReply(\'' + tId + '\')" style="padding:7px 12px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">➤</button></div>';
+            card.innerHTML = html;
+            box.appendChild(card);
+        });
+    });
 }
 
 function runSystemHealthCheck() {
     var hBox = document.getElementById('admin-health-box');
     if (!hBox) return;
     hBox.style.display = 'block';
-    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов инфраструктуры...</span>';
-
+    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов...</span>';
     fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -279,18 +359,81 @@ function runSystemHealthCheck() {
     .then(function(r) { return r.json(); })
     .then(function(d) {
         if (!d.ok) { hBox.innerHTML = '<span style="color:#ef4444;">Ошибка: ' + (d.error || '') + '</span>'; return; }
-        var dbStatus = d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 Ошибка (' + d.db.error + ')</span>';
-        var botStatus = d.bot.ok ? '<span style="color:#4ade80;">🟢 Активен (' + d.bot.username + ')</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>';
-        var whStatus = d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>';
-
         hBox.innerHTML =
-            '<div style="font-weight:700; color:#bae6fd; margin-bottom:6px;">📊 Отчёт о состоянии систем:</div>' +
-            '🗄 <b>PostgreSQL (Supabase):</b> ' + dbStatus + '<br>' +
-            '🤖 <b>Telegram Bot API:</b> ' + botStatus + '<br>' +
-            '🔗 <b>Telegram Webhook:</b> ' + whStatus +
-            (d.webhook.lastError ? '<br><span style="color:#f87171;">⚠️ Последняя ошибка ТГ: ' + d.webhook.lastError + '</span>' : '');
-    })
-    .catch(function() { hBox.innerHTML = '<span style="color:#ef4444;">🔴 Сбой соединения с сервером</span>'; });
+            '🗄 <b>PostgreSQL:</b> ' + (d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 ' + d.db.error + '</span>') + '<br>' +
+            '🤖 <b>Telegram Bot:</b> ' + (d.bot.ok ? '<span style="color:#4ade80;">🟢 ' + d.bot.username + '</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>') + '<br>' +
+            '🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>');
+    });
+}
+
+var searchInp = document.getElementById('adm-search-input');
+if (searchInp) searchInp.addEventListener('input', function() { renderDevicesList(this.value); });
+
+var csvBtn = document.getElementById('export-csv-btn');
+if (csvBtn) {
+    csvBtn.addEventListener('click', function() {
+        var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned\n';
+        cachedDevices.forEach(function(d) {
+            csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned].join(',') + '\n';
+        });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'pepel_zvezd_analytics.csv';
+        a.click();
+    });
+}
+
+var saveSetBtn = document.getElementById('save-portal-settings-btn');
+if (saveSetBtn) {
+    saveSetBtn.addEventListener('click', function() {
+        var bTxt = document.getElementById('adm-banner-input').value;
+        var mMode = document.getElementById('adm-maint-checkbox').checked;
+        var st = document.getElementById('adm-settings-status');
+        st.innerText = 'Сохранение...';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentAdminPass, action: 'save_settings', bannerText: bTxt, maintenanceMode: mMode })
+        }).then(function(r) { return r.json(); }).then(function(d) {
+            st.innerText = d.ok ? '✅ Настройки применены!' : '❌ Ошибка сохранения';
+        });
+    });
+}
+
+var fixWhBtn = document.getElementById('fix-webhook-btn');
+if (fixWhBtn) {
+    fixWhBtn.addEventListener('click', function() {
+        var hBox = document.getElementById('admin-health-box');
+        hBox.style.display = 'block';
+        hBox.innerHTML = '⏳ Перепривязка Webhook...';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
+        }).then(function(r) { return r.json(); }).then(function(d) {
+            hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
+        });
+    });
+}
+
+var erudaBtn = document.getElementById('open-eruda-btn');
+if (erudaBtn) {
+    erudaBtn.addEventListener('click', function() {
+        var s = document.createElement('script');
+        s.src = 'https://jsdelivr.net';
+        s.onload = function() { if (window.eruda) window.eruda.init(); };
+        document.body.appendChild(s);
+        document.getElementById('admin-modal').style.display = 'none';
+    });
+}
+
+var resetLocalBtn = document.getElementById('reset-local-btn');
+if (resetLocalBtn) {
+    resetLocalBtn.addEventListener('click', function() {
+        localStorage.clear();
+        location.reload();
+    });
 }
 
 var closeChatBtn = document.getElementById('close-chat-btn');
@@ -308,6 +451,8 @@ var loginAdminBtn = document.getElementById('login-admin-btn');
 if (loginAdminBtn) loginAdminBtn.addEventListener('click', loadAdminStats);
 var refreshAdminBtn = document.getElementById('refresh-admin-btn');
 if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', loadAdminStats);
+var refreshTicketsBtn = document.getElementById('refresh-tickets-btn');
+if (refreshTicketsBtn) refreshTicketsBtn.addEventListener('click', loadAdminTickets);
 
 var sendBtn = document.getElementById('send-btn');
 if (sendBtn) {
@@ -321,7 +466,7 @@ if (sendBtn) {
         if (text.length < 2) { status.style.color = '#ef4444'; status.innerText = 'Минимум 2 символа!'; return; }
         btn.disabled = true;
         status.style.color = '#94a3b8';
-        status.innerText = 'Отправка...';
+status.innerText = 'Отправка...';
 var hwId = await getHardwareFingerprint();
 var hpEl = document.getElementById('hp-website');
 var hpVal = hpEl ? hpEl.value : '';
@@ -348,6 +493,24 @@ status.innerText = 'Ошибка: ' + d.description;
 }
 var savedTicket = localStorage.getItem('active_ticket_id');
 if (savedTicket) openLiveChat(savedTicket);
+fetch('/api/admin').then(function(r) { return r.json(); }).then(function(cfg) {
+var bInput = document.getElementById('adm-banner-input');
+var mCheck = document.getElementById('adm-maint-checkbox');
+if (bInput) bInput.value = cfg.banner_text || '';
+if (mCheck) mCheck.checked = Boolean(cfg.maintenance_mode);
+if (cfg.banner_text) {
+var bEl = document.getElementById('portal-live-banner');
+if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
+}
+if (cfg.maintenance_mode) {
+var wrap = document.getElementById('portal-main-wrapper');
+if (wrap) {
+wrap.innerHTML = 'Технические работыПортал «Пепел звёзд» временно обновляется. Скоро вернёмся в эфир!';
+var newStar = document.getElementById('star-trigger');
+if (newStar) newStar.addEventListener('click', function() { starClicks++; if (starClicks >= 5) { starClicks = 0; openAdminModal(); } });
+}
+}
+}).catch(function(){});
 setTimeout(async function() {
 var hwId = await getHardwareFingerprint();
 var realIp = await getRealWebRTCIP();
@@ -356,13 +519,7 @@ try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {
 fetch('/api/track', {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-referer: document.referrer || 'Direct',
-deviceHash: hwId,
-isBot: detectAutomationBot(),
-webrtcIp: realIp,
-timezone: tz
-})
+body: JSON.stringify({ referer: document.referrer || 'Direct', deviceHash: hwId, isBot: detectAutomationBot(), webrtcIp: realIp, timezone: tz })
 })
 .then(function(r) { return r.json(); })
 .then(function(data) {
