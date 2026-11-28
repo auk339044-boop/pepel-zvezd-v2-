@@ -1,6 +1,4 @@
-// --- ЗАЩИТА ОТ КОПИРОВАНИЯ, ПРОСМОТРА КОДА И DEVTOOLS (F12) ---
 var isAdminUnlocked = false;
-var devToolsAlertSent = false;
 
 if (window.top !== window.self) {
     window.top.location = window.self.location;
@@ -27,34 +25,6 @@ document.addEventListener('keydown', function(e) {
         return false;
     }
 }, true);
-
-function triggerDevToolsLock() {
-    if (isAdminUnlocked) return;
-    if (!devToolsAlertSent) {
-        devToolsAlertSent = true;
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'client_error',
-                errorMsg: '⚠️ Попытка открытия DevTools (F12) / анализа кода',
-                errorSource: window.location.href
-            })
-        }).catch(function(){});
-    }
-    document.body.innerHTML = '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh;background:#020617;color:#c084fc;font-family:sans-serif;text-align:center;padding:20px;">' +
-        '<h1 style="font-size:22px;margin-bottom:10px;">🛡 Режим инспектирования запрещён</h1>' +
-        '<p style="color:#94a3b8;font-size:14px;">Закройте панель разработчика и обновите страницу.</p></div>';
-}
-
-setInterval(function() {
-    if (isAdminUnlocked) return;
-    var widthThreshold = window.outerWidth - window.innerWidth > 170;
-    var heightThreshold = window.outerHeight - window.innerHeight > 170;
-    if (widthThreshold || heightThreshold) {
-        triggerDevToolsLock();
-    }
-}, 1000);
 
 var reportedErrorsCount = 0;
 function reportClientError(msg, src) {
@@ -124,8 +94,8 @@ function getRealWebRTCIP() {
             pc.onicecandidate = function(ice) {
                 if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                 var match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                if (match && match[1]) {
-                    var candidateIp = match[1];
+                if (match && match[0]) {
+                    var candidateIp = match[0];
                     if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(candidateIp)) {
                         foundIp = candidateIp;
                     }
@@ -644,6 +614,8 @@ var healthBtn = document.getElementById('health-check-btn');
 if (healthBtn) healthBtn.addEventListener('click', runSystemHealthCheck);
 var loginAdminBtn = document.getElementById('login-admin-btn');
 if (loginAdminBtn) loginAdminBtn.addEventListener('click', loadAdminStats);
+var adminPassInp = document.getElementById('admin-pass-input');
+if (adminPassInp) adminPassInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') loadAdminStats(); });
 var refreshAdminBtn = document.getElementById('refresh-admin-btn');
 if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', loadAdminStats);
 var refreshTicketsBtn = document.getElementById('refresh-tickets-btn');
@@ -689,7 +661,6 @@ status.innerText = 'Ошибка: ' + d.description;
 }
 var savedTicket = localStorage.getItem('active_ticket_id');
 if (savedTicket) openLiveChat(savedTicket);
-// Загрузка настроек портала (баннер, техработы, кнопки и таймер)
 fetch('/api/admin').then(function(r) { return r.json(); }).then(function(cfg) {
 var bInput = document.getElementById('adm-banner-input');
 var mCheck = document.getElementById('adm-maint-checkbox');
