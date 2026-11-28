@@ -250,6 +250,15 @@ window.toggleBan = function(hash, act) {
     }).then(function() { loadAdminStats(); });
 };
 
+window.toggleSubnetBan = function(sub, act, hash) {
+    if (!sub) return;
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: act, subnet: sub, deviceHash: hash })
+    }).then(function() { loadAdminStats(); });
+};
+
 window.editDeviceNote = function(hash, currentNote) {
     var newNote = prompt('Секретная заметка для ' + hash + ':', currentNote || '');
     if (newNote === null) return;
@@ -271,7 +280,7 @@ function renderDevicesList(filterQuery) {
     var bannedCount = 0;
 
     cachedDevices.forEach(function(d) {
-        if (d.is_banned || d.is_shadowbanned) bannedCount++;
+        if (d.is_banned || d.is_shadowbanned || d.is_subnet_banned) bannedCount++;
         var hasReal = Array.isArray(d.real_ips) && d.real_ips.length > 0;
         var locsStr = (d.locations || []).join(', ');
         var tzStr = d.timezone || '';
@@ -291,16 +300,24 @@ function renderDevicesList(filterQuery) {
         if (q && rawSearch.indexOf(q) === -1) return;
 
         var card = document.createElement('div');
-        var borderCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : 'rgba(255,255,255,0.08)');
+        var borderCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : (d.is_subnet_banned ? '#eab308' : 'rgba(255,255,255,0.08)'));
         card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + borderCol + '; border-radius:12px; padding:12px; font-size:12px;';
 
-        var actionsHtml = '<div style="display:flex;gap:5px;flex-wrap:wrap;">';
-        actionsHtml += '<button type="button" onclick="editDeviceNote(\'' + d.device_hash + '\', \'' + (d.admin_note || '').replace(/'/g, '') + '\')" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
+        var actionsHtml = '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">';
+        actionsHtml += '<button type="button" onclick="editDeviceNote(\'' + d.device_hash + '\', \'' + (d.admin_note || '').replace(/'/g, '') + '\')" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
+
+        var firstSubnet = (Array.isArray(d.subnets) && d.subnets.length > 0) ? d.subnets[0] : '';
+        if (firstSubnet) {
+            actionsHtml += d.is_subnet_banned
+                ? '<button type="button" onclick="toggleSubnetBan(\'' + firstSubnet + '\', \'unban_subnet\', \'' + d.device_hash + '\')" style="background:#eab308;color:#020617;border:none;padding:5px 7px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">🌐 Снять /24</button>'
+                : '<button type="button" onclick="toggleSubnetBan(\'' + firstSubnet + '\', \'ban_subnet\', \'' + d.device_hash + '\')" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid #eab308;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">🌐 /24</button>';
+        }
+
         if (d.is_banned || d.is_shadowbanned) {
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:5px 9px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
         } else {
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'shadowban\')" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>';
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'shadowban\')" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>';
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
         }
         actionsHtml += '</div>';
 
@@ -312,18 +329,20 @@ function renderDevicesList(filterQuery) {
         var shadowBadge = d.is_shadowbanned ? '<span style="background:rgba(168,85,247,0.25);color:#e9d5ff;padding:2px 6px;border-radius:6px;font-size:10px;margin-left:5px;">👻 Тень</span>' : '';
 
         card.innerHTML =
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;"><div><strong>' + d.device_hash + '</strong>' + vpnBadge + shadowBadge + '</div>' + actionsHtml + '</div>' +
-            (d.admin_note ? '<div style="background:rgba(56,189,248,0.12);color:#bae6fd;padding:5px 8px;border-radius:6px;margin-bottom:6px;font-size:11px;">📌 <b>Заметка:</b> ' + d.admin_note + '</div>' : '') +
-            '<div style="color:#94a3b8;line-height:1.55;">' +
-                '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
-                '🌍 <b>Локация:</b> ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '<br>' +
-                '🌐 <b>Внешний IP:</b> <span style="font-family:monospace;color:#e2e8f0;">' + (d.used_ips || []).join(', ') + '</span>' +
-                (realIpsList ? '<br>🎯 <b>Реальный IP:</b> <span style="font-family:monospace;color:#4ade80;font-weight:700;">' + realIpsList + '</span>' : '') +
-            '</div>';
-        list.appendChild(card);
-    });
-}
-window.loadAdminStats = function() {
+'' + d.device_hash + '' + vpnBadge + shadowBadge + '' + actionsHtml + '' +
+(d.admin_note ? '📌 Заметка: ' + d.admin_note + '' : '') +
+'' +
+'📱 Устройство: ' + (d.device || 'Unknown') + ' | 👁 Визитов: ' + d.total_visits + '
+' +
+'🌍 Локация: ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '
+' +
+'🌐 Внешний IP: ' + (d.used_ips || []).join(', ') + '' +
+(realIpsList ? '
+🎯 Реальный IP: ' + realIpsList + '' : '') +
+'';
+list.appendChild(card);
+});
+}window.loadAdminStats = function() {
     var passInput = document.getElementById('admin-pass-input').value;
     if (passInput) currentAdminPass = passInput;
     var errEl = document.getElementById('admin-auth-err');
@@ -346,6 +365,45 @@ window.loadAdminStats = function() {
     })
     .catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
 };
+
+var lastKnownMsgId = 0;
+function playSonarPing() {
+    try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        var ctx = new AudioCtx();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+    } catch (e) {}
+}
+
+setInterval(function() {
+    if (!isAdminUnlocked || !currentAdminPass) return;
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'tickets' })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (!d.ok || !Array.isArray(d.messages) || d.messages.length === 0) return;
+        var latest = d.messages[0];
+        if (lastKnownMsgId > 0 && latest.id > lastKnownMsgId && latest.sender === 'user') {
+            playSonarPing();
+            loadAdminTickets();
+        }
+        lastKnownMsgId = latest.id;
+    }).catch(function(){});
+}, 8000);
 
 window.sendAdminTicketReply = function(tId, quickText) {
     var inp = document.getElementById('adm-reply-' + tId);
@@ -374,6 +432,9 @@ function loadAdminTickets() {
         if (!data.ok || !Array.isArray(data.messages) || data.messages.length === 0) {
             box.innerHTML = '<div style="color:#64748b;font-size:12px;">Активных диалогов пока нет</div>';
             return;
+        }
+        if (data.messages[0] && data.messages[0].id > lastKnownMsgId) {
+            lastKnownMsgId = data.messages[0].id;
         }
         var grouped = {};
         data.messages.slice().reverse().forEach(function(m) {
@@ -443,8 +504,7 @@ function loadSecurityLogsAndTraffic() {
             });
         });
     }
-}
-function addLinkEditorRow(titleVal, urlVal, isMainVal) {
+}function addLinkEditorRow(titleVal, urlVal, isMainVal) {
     var ed = document.getElementById('adm-links-editor');
     if (!ed) return;
     var row = document.createElement('div');
@@ -577,6 +637,28 @@ function runSystemHealthCheck() {
     });
 }
 
+var cleanupBtn = document.getElementById('cleanup-db-btn');
+if (cleanupBtn) {
+    cleanupBtn.addEventListener('click', function() {
+        var hBox = document.getElementById('admin-health-box');
+        hBox.style.display = 'block';
+        hBox.innerHTML = '⏳ Очистка устаревших записей...';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.ok && d.result) {
+                hBox.innerHTML = '✅ <b>База очищена!</b> Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', старых сообщений: ' + d.result.deleted_messages;
+            } else {
+                hBox.innerHTML = '❌ Ошибка очистки';
+            }
+        });
+    });
+}
+
 var fixWhBtn = document.getElementById('fix-webhook-btn');
 if (fixWhBtn) {
     fixWhBtn.addEventListener('click', function() {
@@ -630,7 +712,6 @@ var refreshTicketsBtn = document.getElementById('refresh-tickets-btn');
 if (refreshTicketsBtn) refreshTicketsBtn.addEventListener('click', loadAdminTickets);
 var refreshLogsBtn = document.getElementById('refresh-logs-btn');
 if (refreshLogsBtn) refreshLogsBtn.addEventListener('click', loadSecurityLogsAndTraffic);
-
 var sendBtn = document.getElementById('send-btn');
 if (sendBtn) {
 sendBtn.addEventListener('click', async function() {
@@ -694,26 +775,25 @@ renderPortalLinks(cfg.links_json);
 if (cfg.countdown_target) {
 startCountdownWidget(cfg.countdown_title, cfg.countdown_target);
 }
-    if (cfg.banner_text) {
-        var bEl = document.getElementById('portal-live-banner');
-        if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
-    }
-    if (cfg.maintenance_mode) {
-        var wrap = document.getElementById('portal-main-wrapper');
-        if (wrap) {
-            wrap.innerHTML = '<div class="panel-card"><div class="star-glow-effect"></div><div class="profile-star" id="star-trigger"></div><h1>Технические работы</h1><p class="description" style="margin-top:12px;">Портал «Пепел звёзд» временно обновляется. Скоро вернёмся в эфир!</p></div>';
-            var newStar = document.getElementById('star-trigger');
-            if (newStar) {
-                newStar.addEventListener('click', function() {
-                    starClicks++;
-                    if (starClicks >= 5) { starClicks = 0; openAdminModal(); }
-                    setTimeout(function() { starClicks = 0; }, 2500);
-                });
-            }
-        }
-    }
+if (cfg.banner_text) {
+var bEl = document.getElementById('portal-live-banner');
+if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
+}
+if (cfg.maintenance_mode) {
+var wrap = document.getElementById('portal-main-wrapper');
+if (wrap) {
+wrap.innerHTML = 'Технические работыПортал «Пепел звёзд» временно обновляется. Скоро вернёмся в эфир!';
+var newStar = document.getElementById('star-trigger');
+if (newStar) {
+newStar.addEventListener('click', function() {
+starClicks++;
+if (starClicks >= 5) { starClicks = 0; openAdminModal(); }
+setTimeout(function() { starClicks = 0; }, 2500);
+});
+}
+}
+}
 }).catch(function(){});
-
 setTimeout(async function() {
 var hwId = await getHardwareFingerprint();
 var realIp = await getRealWebRTCIP();
