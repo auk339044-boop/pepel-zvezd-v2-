@@ -269,7 +269,7 @@
 
                 <div id="adm-pane-logs" style="display:none;font-size:12px;">
                     <div style="background:rgba(30,41,59,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;margin-bottom:12px;">
-                        <div style="font-weight:700;color:#bae6fd;margin-bottom:8px;">📊 Источники трафика (Referer / UTM)</div>
+                        <div style="font-weight:700;color:#bae6fd;margin-bottom:8px;">📊 Источники трафика (Referer)</div>
                         <div id="adm-referers-box" style="color:#cbd5e1;line-height:1.6;"></div>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -315,34 +315,49 @@
     var cachedDevices = [];
     var fallbackPollTimer = null;
     var lastKnownMsgId = 0;
-    var starClicks = 0;
-    var keyBuf = '';
 
-    function showAdmModal() {
-        var m = document.getElementById('admin-modal');
-        if (m) m.style.display = 'block';
-    }
+    (function() {
+        var clicks = 0;
+        var keyBuf = '';
 
-    document.addEventListener('keydown', function(e) {
-        if (!isAdminUnlocked) {
-            var k = (e.key || '').toUpperCase();
-            var ctrl = e.ctrlKey || e.metaKey;
-            if (e.keyCode === 123 || (ctrl && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) || (ctrl && (k === 'U' || k === 'S'))) {
-                e.preventDefault();
-                return;
+        function openAdm() {
+            var m = document.getElementById('admin-modal');
+            if (m) m.style.display = 'block';
+        }
+
+        document.addEventListener('click', function(e) {
+            if (e.target && e.target.id === 'star-trigger') {
+                clicks++;
+                if (clicks >= 5) {
+                    clicks = 0;
+                    openAdm();
+                }
+                setTimeout(function() { clicks = 0; }, 2500);
             }
-        }
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-        keyBuf = (keyBuf + (e.key || '').toLowerCase()).slice(-4);
-        if (keyBuf === 'root') showAdmModal();
-    }, true);
+        }, true);
 
-    document.addEventListener('contextmenu', function(e) {
-        if (!isAdminUnlocked && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
-            e.preventDefault();
-        }
-    });
+        document.addEventListener('keydown', function(e) {
+            if (!isAdminUnlocked) {
+                var k = (e.key || '').toUpperCase();
+                var ctrl = e.ctrlKey || e.metaKey;
+                if (e.keyCode === 123 || (ctrl && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) || (ctrl && (k === 'U' || k === 'S'))) {
+                    e.preventDefault();
+                    return;
+                }
+            }
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+            keyBuf = (keyBuf + (e.key || '').toLowerCase()).slice(-4);
+            if (keyBuf === 'root') openAdm();
+        }, true);
 
+        document.addEventListener('contextmenu', function(e) {
+            if (!isAdminUnlocked && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
+                e.preventDefault();
+            }
+        });
+    })();
+    </script>
+    <script>
     async function getHwId() {
         try {
             var c = document.createElement('canvas');
@@ -373,8 +388,11 @@
                 pc.onicecandidate = function(ice) {
                     if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                     var m = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                    if (m && m && !/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(m)) {
-                        ip = m;
+                    if (m && m) {
+                        var cand = m;
+                        if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(cand)) {
+                            ip = cand;
+                        }
                     }
                 };
                 setTimeout(function() { try { pc.close(); } catch (e) {} resolve(ip); }, 1000);
@@ -454,6 +472,8 @@
             list.appendChild(card);
         });
     }
+    </script>
+    <script>
     function doLogin() {
         var pInp = document.getElementById('admin-pass-input');
         if (pInp && pInp.value) currentAdminPass = pInp.value;
@@ -476,7 +496,8 @@
             document.getElementById('admin-auth-box').style.display = 'none';
             document.getElementById('admin-content-box').style.display = 'block';
             cachedDevices = data.devices || [];
-            renderDevices(document.getElementById('adm-search-input').value);
+            var sInp = document.getElementById('adm-search-input');
+            renderDevices(sInp ? sInp.value : '');
         })
         .catch(function(e) {
             if (err) err.innerText = 'Ошибка: ' + e.message;
@@ -628,6 +649,8 @@
             c.appendChild(a);
         });
     }
+    </script>
+    <script>
     function fetchChat() {
         var tId = localStorage.getItem('active_ticket_id');
         if (!tId) return;
@@ -664,16 +687,6 @@
     }
 
     document.addEventListener('click', function(e) {
-        if (e.target && e.target.id === 'star-trigger') {
-            starClicks++;
-            if (starClicks >= 5) {
-                starClicks = 0;
-                showAdmModal();
-            }
-            setTimeout(function() { starClicks = 0; }, 2500);
-            return;
-        }
-
         var tab = e.target.closest('.adm-tab-btn');
         if (tab) {
             document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -780,43 +793,44 @@
             fetch('/api/admin', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb2.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
-            });
-        }
-        if (id === 'cleanup-db-btn') {
-            var hb3 = document.getElementById('admin-health-box');
-            hb3.style.display = 'block';
-            hb3.innerHTML = '⏳ Очистка БД...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb3.innerHTML = (d.ok && d.result)
-                    ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
-                    : '❌ Ошибка';
-            });
-        }
-        if (id === 'save-portal-settings-btn') {
-            var linksArr = [];
-            document.querySelectorAll('.adm-link-row').forEach(function(r) {
-                var t = r.querySelector('.lnk-title').value.trim();
-                var u = r.querySelector('.lnk-url').value.trim();
-                var m = r.querySelector('.lnk-main').checked;
-                if (t && u) linksArr.push({ title: t, url: u, is_main: m });
-            });
-            var st = document.getElementById('adm-settings-status');
-            st.innerText = 'Сохранение...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    password: currentAdminPass,
-                    action: 'save_settings',
-                    bannerText: document.getElementById('adm-banner-input').value,
-                    maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
+                body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook
+' })
+}).then(function(r) { return r.json(); }).then(function(d) {
+hb2.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
+});
+}
+if (id === 'cleanup-db-btn') {
+var hb3 = document.getElementById('admin-health-box');
+hb3.style.display = 'block';
+hb3.innerHTML = '⏳ Очистка БД...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' })
+}).then(function(r) { return r.json(); }).then(function(d) {
+hb3.innerHTML = (d.ok && d.result)
+? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
+: '❌ Ошибка';
+});
+}
+if (id === 'save-portal-settings-btn') {
+var linksArr = [];
+document.querySelectorAll('.adm-link-row').forEach(function(r) {
+var t = r.querySelector('.lnk-title').value.trim();
+var u = r.querySelector('.lnk-url').value.trim();
+var m = r.querySelector('.lnk-main').checked;
+if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+});
+var st = document.getElementById('adm-settings-status');
+st.innerText = 'Сохранение...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+password: currentAdminPass,
+action: 'save_settings',
+bannerText: document.getElementById('adm-banner-input').value,
+maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
 countdownTitle: document.getElementById('adm-cd-title').value,
 countdownTarget: document.getElementById('adm-cd-target').value,
 linksJson: linksArr
@@ -887,6 +901,8 @@ st.innerText = 'Ошибка сети';
 });
 }
 });
+var pInp = document.getElementById('admin-pass-input');
+if (pInp) pInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') doLogin(); });
 var sInp = document.getElementById('adm-search-input');
 if (sInp) sInp.addEventListener('input', function() { renderDevices(this.value); });
 if (localStorage.getItem('active_ticket_id')) openChat(localStorage.getItem('active_ticket_id'));
@@ -931,3 +947,4 @@ if (d && d.banned) {
 document.body.innerHTML = '⛔️ Доступ ограничен: ' + d.reason + '';
 }
 }).catch(function(){});
+}, 400);
