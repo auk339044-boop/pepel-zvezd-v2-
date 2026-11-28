@@ -94,8 +94,8 @@ function getRealWebRTCIP() {
             pc.onicecandidate = function(ice) {
                 if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                 var match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                if (match && match[0]) {
-                    var candidateIp = match[0];
+                if (match && match[1]) {
+                    var candidateIp = match[1];
                     if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(candidateIp)) {
                         foundIp = candidateIp;
                     }
@@ -323,7 +323,7 @@ function renderDevicesList(filterQuery) {
         list.appendChild(card);
     });
 }
-function loadAdminStats() {
+window.loadAdminStats = function() {
     var passInput = document.getElementById('admin-pass-input').value;
     if (passInput) currentAdminPass = passInput;
     var errEl = document.getElementById('admin-auth-err');
@@ -345,7 +345,7 @@ function loadAdminStats() {
         renderDevicesList(searchEl ? searchEl.value : '');
     })
     .catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
-}
+};
 
 window.sendAdminTicketReply = function(tId, quickText) {
     var inp = document.getElementById('adm-reply-' + tId);
@@ -444,7 +444,6 @@ function loadSecurityLogsAndTraffic() {
         });
     }
 }
-
 function addLinkEditorRow(titleVal, urlVal, isMainVal) {
     var ed = document.getElementById('adm-links-editor');
     if (!ed) return;
@@ -497,131 +496,141 @@ function startCountdownWidget(title, targetIso) {
         var s = Math.floor((diff / 1000) % 60);
         box.innerHTML = '<div style="font-size:12px;color:#bae6fd;margin-bottom:4px;">⏳ ' + (title || 'До события') + '</div>' +
             '<div style="font-size:18px;font-weight:700;color:#fff;font-family:monospace;">' +
-d + 'д : ' + String(h).padStart(2, '0') + 'ч : ' + String(m).padStart(2, '0') + 'м : ' + String(s).padStart(2, '0') + 'с';
+            d + 'д : ' + String(h).padStart(2, '0') + 'ч : ' + String(m).padStart(2, '0') + 'м : ' + String(s).padStart(2, '0') + 'с</div>';
+    }
+    tick();
+    setInterval(tick, 1000);
 }
-tick();
-setInterval(tick, 1000);
-}
+
 var searchInp = document.getElementById('adm-search-input');
 if (searchInp) searchInp.addEventListener('input', function() { renderDevicesList(this.value); });
+
 var csvBtn = document.getElementById('export-csv-btn');
 if (csvBtn) {
-csvBtn.addEventListener('click', function() {
-var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned,Note\n';
-cachedDevices.forEach(function(d) {
-csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned, '"' + (d.admin_note || '') + '"'].join(',') + '\n';
-});
-var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-var a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = 'pepel_zvezd_analytics.csv';
-a.click();
-});
+    csvBtn.addEventListener('click', function() {
+        var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned,Note\n';
+        cachedDevices.forEach(function(d) {
+            csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned, '"' + (d.admin_note || '') + '"'].join(',') + '\n';
+        });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'pepel_zvezd_analytics.csv';
+        a.click();
+    });
 }
+
 var saveSetBtn = document.getElementById('save-portal-settings-btn');
 if (saveSetBtn) {
-saveSetBtn.addEventListener('click', function() {
-var bTxt = document.getElementById('adm-banner-input').value;
-var mMode = document.getElementById('adm-maint-checkbox').checked;
-var cdTitle = document.getElementById('adm-cd-title').value;
-var cdTarget = document.getElementById('adm-cd-target').value;
-var st = document.getElementById('adm-settings-status');
-var linksArr = [];
-document.querySelectorAll('.adm-link-row').forEach(function(r) {
-var t = r.querySelector('.lnk-title').value.trim();
-var u = r.querySelector('.lnk-url').value.trim();
-var m = r.querySelector('.lnk-main').checked;
-if (t && u) linksArr.push({ title: t, url: u, is_main: m });
-});
-st.innerText = 'Сохранение...';
-fetch('/api/admin', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-password: currentAdminPass,
-action: 'save_settings',
-bannerText: bTxt,
-maintenanceMode: mMode,
-countdownTitle: cdTitle,
-countdownTarget: cdTarget,
-linksJson: linksArr
-})
-}).then(function(r) { return r.json(); }).then(function(d) {
-st.innerText = d.ok ? '✅ Все настройки применены!' : '❌ ' + (d.error || 'Ошибка');
-if (d.ok && linksArr.length > 0) renderPortalLinks(linksArr);
-});
-});
+    saveSetBtn.addEventListener('click', function() {
+        var bTxt = document.getElementById('adm-banner-input').value;
+        var mMode = document.getElementById('adm-maint-checkbox').checked;
+        var cdTitle = document.getElementById('adm-cd-title').value;
+        var cdTarget = document.getElementById('adm-cd-target').value;
+        var st = document.getElementById('adm-settings-status');
+
+        var linksArr = [];
+        document.querySelectorAll('.adm-link-row').forEach(function(r) {
+            var t = r.querySelector('.lnk-title').value.trim();
+            var u = r.querySelector('.lnk-url').value.trim();
+            var m = r.querySelector('.lnk-main').checked;
+            if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+        });
+
+        st.innerText = 'Сохранение...';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                password: currentAdminPass,
+                action: 'save_settings',
+                bannerText: bTxt,
+                maintenanceMode: mMode,
+                countdownTitle: cdTitle,
+                countdownTarget: cdTarget,
+                linksJson: linksArr
+            })
+        }).then(function(r) { return r.json(); }).then(function(d) {
+            st.innerText = d.ok ? '✅ Все настройки применены!' : '❌ ' + (d.error || 'Ошибка');
+            if (d.ok && linksArr.length > 0) renderPortalLinks(linksArr);
+        });
+    });
 }
+
 function runSystemHealthCheck() {
-var hBox = document.getElementById('admin-health-box');
-if (!hBox) return;
-hBox.style.display = 'block';
-hBox.innerHTML = '⏳ Проверка узлов...';
-fetch('/api/admin', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ password: currentAdminPass, action: 'health' })
-})
-.then(function(r) { return r.json(); })
-.then(function(d) {
-if (!d.ok) { hBox.innerHTML = 'Ошибка: ' + (d.error || '') + ''; return; }
-hBox.innerHTML =
-'🗄 PostgreSQL: ' + (d.db.ok ? '🟢 OK (' + d.db.latencyMs + ' мс)' : '🔴 ' + d.db.error + '') + '
-' +
-'🤖 Telegram Bot: ' + (d.bot.ok ? '🟢 ' + d.bot.username + '' : '🔴 ' + d.bot.error + '') + '
-' +
-'🔗 Webhook: ' + (d.webhook.ok ? '🟢 Подключен (очередь: ' + d.webhook.pending + ')' : '🟡 Не задан');
-});
+    var hBox = document.getElementById('admin-health-box');
+    if (!hBox) return;
+    hBox.style.display = 'block';
+    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов...</span>';
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'health' })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (!d.ok) { hBox.innerHTML = '<span style="color:#ef4444;">Ошибка: ' + (d.error || '') + '</span>'; return; }
+        hBox.innerHTML =
+            '🗄 <b>PostgreSQL:</b> ' + (d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 ' + d.db.error + '</span>') + '<br>' +
+            '🤖 <b>Telegram Bot:</b> ' + (d.bot.ok ? '<span style="color:#4ade80;">🟢 ' + d.bot.username + '</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>') + '<br>' +
+            '🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>');
+    });
 }
+
 var fixWhBtn = document.getElementById('fix-webhook-btn');
 if (fixWhBtn) {
-fixWhBtn.addEventListener('click', function() {
-var hBox = document.getElementById('admin-health-box');
-hBox.style.display = 'block';
-hBox.innerHTML = '⏳ Перепривязка Webhook...';
-fetch('/api/admin', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
-}).then(function(r) { return r.json(); }).then(function(d) {
-hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
-});
-});
+    fixWhBtn.addEventListener('click', function() {
+        var hBox = document.getElementById('admin-health-box');
+        hBox.style.display = 'block';
+        hBox.innerHTML = '⏳ Перепривязка Webhook...';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
+        }).then(function(r) { return r.json(); }).then(function(d) {
+            hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
+        });
+    });
 }
+
 var erudaBtn = document.getElementById('open-eruda-btn');
 if (erudaBtn) {
-erudaBtn.addEventListener('click', function() {
-var s = document.createElement('script');
-s.src = 'jsdelivr.net';
-s.onload = function() { if (window.eruda) window.eruda.init(); };
-document.body.appendChild(s);
-document.getElementById('admin-modal').style.display = 'none';
-});
+    erudaBtn.addEventListener('click', function() {
+        var s = document.createElement('script');
+        s.src = 'https://jsdelivr.net';
+        s.onload = function() { if (window.eruda) window.eruda.init(); };
+        document.body.appendChild(s);
+        document.getElementById('admin-modal').style.display = 'none';
+    });
 }
+
 var resetLocalBtn = document.getElementById('reset-local-btn');
 if (resetLocalBtn) {
-resetLocalBtn.addEventListener('click', function() { localStorage.clear(); location.reload(); });
+    resetLocalBtn.addEventListener('click', function() { localStorage.clear(); location.reload(); });
 }
+
 var closeChatBtn = document.getElementById('close-chat-btn');
 if (closeChatBtn) closeChatBtn.addEventListener('click', closeLiveChat);
 var sendReplyBtn = document.getElementById('send-reply-btn');
 if (sendReplyBtn) sendReplyBtn.addEventListener('click', sendChatReply);
 var chatInp = document.getElementById('chat-reply-input');
 if (chatInp) chatInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendChatReply(); });
+
 var closeAdminBtn = document.getElementById('close-admin-btn');
 if (closeAdminBtn) closeAdminBtn.addEventListener('click', function() { document.getElementById('admin-modal').style.display = 'none'; });
 var healthBtn = document.getElementById('health-check-btn');
 if (healthBtn) healthBtn.addEventListener('click', runSystemHealthCheck);
 var loginAdminBtn = document.getElementById('login-admin-btn');
-if (loginAdminBtn) loginAdminBtn.addEventListener('click', loadAdminStats);
+if (loginAdminBtn) loginAdminBtn.addEventListener('click', window.loadAdminStats);
 var adminPassInp = document.getElementById('admin-pass-input');
-if (adminPassInp) adminPassInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') loadAdminStats(); });
+if (adminPassInp) adminPassInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') window.loadAdminStats(); });
 var refreshAdminBtn = document.getElementById('refresh-admin-btn');
-if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', loadAdminStats);
+if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', window.loadAdminStats);
 var refreshTicketsBtn = document.getElementById('refresh-tickets-btn');
 if (refreshTicketsBtn) refreshTicketsBtn.addEventListener('click', loadAdminTickets);
 var refreshLogsBtn = document.getElementById('refresh-logs-btn');
 if (refreshLogsBtn) refreshLogsBtn.addEventListener('click', loadSecurityLogsAndTraffic);
+
 var sendBtn = document.getElementById('send-btn');
 if (sendBtn) {
 sendBtn.addEventListener('click', async function() {
@@ -688,14 +697,6 @@ startCountdownWidget(cfg.countdown_title, cfg.countdown_target);
 if (cfg.banner_text) {
 var bEl = document.getElementById('portal-live-banner');
 if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
-}
-if (cfg.maintenance_mode) {
-var wrap = document.getElementById('portal-main-wrapper');
-if (wrap) {
-wrap.innerHTML = 'Технические работыПортал «Пепел звёзд» временно обновляется. Скоро вернёмся в эфир!';
-var newStar = document.getElementById('star-trigger');
-if (newStar) newStar.addEventListener('click', function() { starClicks++; if (starClicks >= 5) { starClicks = 0; openAdminModal(); } });
-}
 }
 }).catch(function(){});
 setTimeout(async function() {
