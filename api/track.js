@@ -84,6 +84,21 @@ export default async function handler(req, res) {
                 }
             }
         }
+                // 1.5. Проверка блокировки подсети провайдера (/24 Subnet Ban)
+        if (subnet && subnet !== 'unknown') {
+            const subRes = await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: `/rest/v1/banned_subnets?subnet=eq.${encodeURIComponent(subnet)}&select=reason`,
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': apiKey }
+            });
+            if (Array.isArray(subRes.data) && subRes.data.length > 0) {
+                return res.status(200).json({ ok: true, banned: true, reason: subRes.data[0].reason || 'Подсеть заблокирована' });
+            }
+        }
+
         // 2. Авто-бан при обнаружении Selenium / Puppeteer
         if (isBot === true && cleanHash && cleanHash !== 'fp_fallback') {
             const botBanPayload = JSON.stringify({
