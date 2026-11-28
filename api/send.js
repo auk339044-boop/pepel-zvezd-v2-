@@ -79,13 +79,13 @@ async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason
         await httpsRequest({
             hostname: new URL(baseOrigin).hostname,
             port: 443,
-            path: '/rest/v1/banned_devices',
+            path: '/rest/v1/banned_devices?on_conflict=device_hash',
             method: 'POST',
             family: 4,
             headers: {
                 'Content-Type': 'application/json',
                 'apikey': supabaseKey.trim(),
-                'Prefer': 'resolution=ignore-duplicates',
+                'Prefer': 'resolution=merge-duplicates',
                 'Content-Length': Buffer.byteLength(payload)
             }
         }, payload);
@@ -149,7 +149,7 @@ export default async function handler(req, res) {
 
     const banReason = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
     if (banReason) {
-        return res.status(403).json({ ok: false, description: `⛔️ Устройство заблокировано (${banReason})` });
+        return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banReason})` });
     }
 
     if (!text || typeof text !== 'string' || text.trim().length < 2) {
