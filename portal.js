@@ -87,15 +87,15 @@ function getRealWebRTCIP() {
         try {
             var RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
             if (!RTCPeer) return resolve('');
-            var pc = new RTCPeer({ iceServers: [{ urls: 'stun:://google.com' }] });
+            var pc = new RTCPeer({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
             var foundIp = '';
             pc.createDataChannel('');
             pc.createOffer().then(function(offer) { return pc.setLocalDescription(offer); }).catch(function(){});
             pc.onicecandidate = function(ice) {
                 if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                 var match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                if (match && match[1]) {
-                    var candidateIp = match[1];
+                if (match && match) {
+                    var candidateIp = match;
                     if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(candidateIp)) {
                         foundIp = candidateIp;
                     }
@@ -105,6 +105,7 @@ function getRealWebRTCIP() {
         } catch (e) { resolve(''); }
     });
 }
+
 function formatMsgTime(isoStr) {
     try { return (isoStr ? new Date(isoStr) : new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
     catch (e) { return ''; }
@@ -147,7 +148,6 @@ function appendChatBubble(sender, text, timeStr) {
     box.appendChild(wrapper);
     box.scrollTop = box.scrollHeight;
 }
-
 var fallbackPollTimer = null;
 function fetchChatHistory() {
     var tId = localStorage.getItem('active_ticket_id');
@@ -205,28 +205,13 @@ function sendChatReply() {
 
 var currentAdminPass = '';
 var cachedDevices = [];
-var keyBuffer = '';
+var starClicks = 0;
 
 function openAdminModal() {
     var modal = document.getElementById('admin-modal');
     if (modal) modal.style.display = 'block';
 }
 
-document.addEventListener('keydown', function(e) {
-    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-    keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-4);
-    if (keyBuffer === 'root') openAdminModal();
-});
-
-var starClicks = 0;
-var starEl = document.getElementById('star-trigger');
-if (starEl) {
-    starEl.addEventListener('click', function() {
-        starClicks++;
-        if (starClicks >= 5) { starClicks = 0; openAdminModal(); }
-        setTimeout(function() { starClicks = 0; }, 2500);
-    });
-}
 document.querySelectorAll('.adm-tab-btn').forEach(function(tabBtn) {
     tabBtn.addEventListener('click', function() {
         document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -241,24 +226,24 @@ document.querySelectorAll('.adm-tab-btn').forEach(function(tabBtn) {
     });
 });
 
-window.toggleBan = function(hash, act) {
+function handleDeviceBan(hash, act) {
     fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: currentAdminPass, action: act, deviceHash: hash })
     }).then(function() { window.loadAdminStats(); });
-};
+}
 
-window.toggleSubnetBan = function(sub, act, hash) {
+function handleSubnetBan(sub, act, hash) {
     if (!sub) return;
     fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: currentAdminPass, action: act, subnet: sub, deviceHash: hash })
     }).then(function() { window.loadAdminStats(); });
-};
+}
 
-window.editDeviceNote = function(hash, currentNote) {
+function handleDeviceNote(hash, currentNote) {
     var newNote = prompt('Секретная заметка для ' + hash + ':', currentNote || '');
     if (newNote === null) return;
     fetch('/api/admin', {
@@ -266,7 +251,7 @@ window.editDeviceNote = function(hash, currentNote) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: currentAdminPass, action: 'save_note', deviceHash: hash, noteText: newNote })
     }).then(function() { window.loadAdminStats(); });
-};
+}
 
 function renderDevicesList(filterQuery) {
     var list = document.getElementById('admin-devices-list');
@@ -302,21 +287,21 @@ function renderDevicesList(filterQuery) {
         var borderCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : (d.is_subnet_banned ? '#eab308' : 'rgba(255,255,255,0.08)'));
         card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + borderCol + '; border-radius:12px; padding:12px; font-size:12px;';
 
+        var firstSubnet = (Array.isArray(d.subnets) && d.subnets.length > 0) ? String(d.subnets) : '';
         var actionsHtml = '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">';
-        actionsHtml += '<button type="button" onclick="editDeviceNote(\'' + d.device_hash + '\', \'' + (d.admin_note || '').replace(/'/g, '') + '\')" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
+        actionsHtml += '<button type="button" class="dev-act-btn" data-act="note" data-hash="' + d.device_hash + '" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
 
-        var firstSubnet = (Array.isArray(d.subnets) && d.subnets.length > 0) ? d.subnets[0] : '';
         if (firstSubnet) {
             actionsHtml += d.is_subnet_banned
-                ? '<button type="button" onclick="toggleSubnetBan(\'' + firstSubnet + '\', \'unban_subnet\', \'' + d.device_hash + '\')" style="background:#eab308;color:#020617;border:none;padding:5px 7px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">🌐 Снять /24</button>'
-                : '<button type="button" onclick="toggleSubnetBan(\'' + firstSubnet + '\', \'ban_subnet\', \'' + d.device_hash + '\')" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid #eab308;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">🌐 /24</button>';
+                ? '<button type="button" class="dev-act-btn" data-act="unban_subnet" data-hash="' + d.device_hash + '" data-sub="' + firstSubnet + '" style="background:#eab308;color:#020617;border:none;padding:5px 7px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">🌐 Снять /24</button>'
+                : '<button type="button" class="dev-act-btn" data-act="ban_subnet" data-hash="' + d.device_hash + '" data-sub="' + firstSubnet + '" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid #eab308;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">🌐 /24</button>';
         }
 
         if (d.is_banned || d.is_shadowbanned) {
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
+            actionsHtml += '<button type="button" class="dev-act-btn" data-act="unban" data-hash="' + d.device_hash + '" style="background:#22c55e;color:#020617;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
         } else {
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'shadowban\')" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>';
-            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
+            actionsHtml += '<button type="button" class="dev-act-btn" data-act="shadowban" data-hash="' + d.device_hash + '" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>';
+            actionsHtml += '<button type="button" class="dev-act-btn" data-act="ban" data-hash="' + d.device_hash + '" style="background:#ef4444;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
         }
         actionsHtml += '</div>';
 
@@ -331,13 +316,34 @@ function renderDevicesList(filterQuery) {
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;"><div><strong>' + d.device_hash + '</strong>' + vpnBadge + shadowBadge + '</div>' + actionsHtml + '</div>' +
             (d.admin_note ? '<div style="background:rgba(56,189,248,0.12);color:#bae6fd;padding:5px 8px;border-radius:6px;margin-bottom:6px;font-size:11px;">📌 <b>Заметка:</b> ' + d.admin_note + '</div>' : '') +
             '<div style="color:#94a3b8;line-height:1.55;">' +
-                '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
-                '🌍 <b>Локация:</b> ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '<br>' +
-                '🌐 <b>Внешний IP:</b> <span style="font-family:monospace;color:#e2e8f0;">' + (d.used_ips || []).join(', ') + '</span>' +
-                (realIpsList ? '<br>🎯 <b>Реальный IP:</b> <span style="font-family:monospace;color:#4ade80;font-weight:700;">' + realIpsList + '</span>' : '') +
-            '</div>';
-        list.appendChild(card);
-    });
+'📱 Устройство: ' + (d.device || 'Unknown') + ' | 👁 Визитов: ' + d.total_visits + '
+' +
+'🌍 Локация: ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '
+' +
+'🌐 Внешний IP: ' + (d.used_ips || []).join(', ') + '' +
+(realIpsList ? '
+🎯 Реальный IP: ' + realIpsList + '' : '') +
+'';
+list.appendChild(card);
+});
+}
+var devListContainer = document.getElementById('admin-devices-list');
+if (devListContainer) {
+devListContainer.addEventListener('click', function(e) {
+var btn = e.target.closest('.dev-act-btn');
+if (!btn) return;
+var act = btn.getAttribute('data-act');
+var hash = btn.getAttribute('data-hash');
+var sub = btn.getAttribute('data-sub');
+if (act === 'note') {
+var dev = cachedDevices.find(function(x) { return x.device_hash === hash; });
+handleDeviceNote(hash, dev ? dev.admin_note : '');
+} else if (act === 'ban_subnet' || act === 'unban_subnet') {
+handleSubnetBan(sub, act, hash);
+} else {
+handleDeviceBan(hash, act);
+}
+});
 }
 window.loadAdminStats = function() {
     var passInput = document.getElementById('admin-pass-input').value;
@@ -393,7 +399,7 @@ setInterval(function() {
     .then(function(r) { return r.json(); })
     .then(function(d) {
         if (!d.ok || !Array.isArray(d.messages) || d.messages.length === 0) return;
-        var latest = d.messages[0];
+        var latest = d.messages;
         if (lastKnownMsgId > 0 && latest.id > lastKnownMsgId && latest.sender === 'user') {
             playSonarPing();
             loadAdminTickets();
@@ -430,8 +436,8 @@ function loadAdminTickets() {
             box.innerHTML = '<div style="color:#64748b;font-size:12px;">Активных диалогов пока нет</div>';
             return;
         }
-        if (data.messages[0] && data.messages[0].id > lastKnownMsgId) {
-            lastKnownMsgId = data.messages[0].id;
+        if (data.messages && data.messages.id > lastKnownMsgId) {
+            lastKnownMsgId = data.messages.id;
         }
         var grouped = {};
         data.messages.slice().reverse().forEach(function(m) {
@@ -512,191 +518,178 @@ function addLinkEditorRow(titleVal, urlVal, isMainVal) {
         '<input type="text" class="lnk-title" value="' + (titleVal || '').replace(/"/g, '&quot;') + '" placeholder="Название кнопки" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
         '<input type="text" class="lnk-url" value="' + (urlVal || '').replace(/"/g, '&quot;') + '" placeholder="Ссылка (https:// или tg://)" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
         '<label title="Главная фиолетовая кнопка" style="font-size:11px;color:#c084fc;"><input type="checkbox" class="lnk-main" ' + (isMainVal ? 'checked' : '') + '> ★</label>' +
-        '<button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;color:#ef4444;font-size:14px;cursor:pointer;">✕</button>';
-    ed.appendChild(row);
+'✕';
+ed.appendChild(row);
 }
-
 var addRowBtn = document.getElementById('add-link-row-btn');
 if (addRowBtn) addRowBtn.addEventListener('click', function() { addLinkEditorRow('', '', false); });
-
 function renderPortalLinks(linksArr) {
-    var container = document.getElementById('dynamic-links-container');
-    if (!container || !Array.isArray(linksArr) || linksArr.length === 0) return;
-    container.innerHTML = '';
-    linksArr.forEach(function(item) {
-        if (!item.title || !item.url) return;
-        var a = document.createElement('a');
-        a.href = item.url;
-        a.className = item.is_main ? 'btn-link btn-main' : 'btn-link';
-        a.innerText = item.title;
-        if (item.url.indexOf('http') === 0) {
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.setAttribute('referrerpolicy', 'no-referrer');
-        }
-        container.appendChild(a);
-    });
+var container = document.getElementById('dynamic-links-container');
+if (!container || !Array.isArray(linksArr) || linksArr.length === 0) return;
+container.innerHTML = '';
+linksArr.forEach(function(item) {
+if (!item.title || !item.url) return;
+var a = document.createElement('a');
+a.href = item.url;
+a.className = item.is_main ? 'btn-link btn-main' : 'btn-link';
+a.innerText = item.title;
+if (item.url.indexOf('http') === 0) {
+a.target = '_blank';
+a.rel = 'noopener noreferrer';
+a.setAttribute('referrerpolicy', 'no-referrer');
 }
-
+container.appendChild(a);
+});
+}
 function startCountdownWidget(title, targetIso) {
-    var box = document.getElementById('portal-countdown-box');
-    if (!box || !targetIso) return;
-    var targetTime = new Date(targetIso).getTime();
-    if (isNaN(targetTime) || targetTime <= Date.now()) return;
-
-    box.style.display = 'block';
-    function tick() {
-        var diff = targetTime - Date.now();
-        if (diff <= 0) { box.style.display = 'none'; return; }
-        var d = Math.floor(diff / (1000 * 60 * 60 * 24));
-        var h = Math.floor((diff / (1000 * 60 * 60)) % 24);
-        var m = Math.floor((diff / 1000 / 60) % 60);
-        var s = Math.floor((diff / 1000) % 60);
-        box.innerHTML = '<div style="font-size:12px;color:#bae6fd;margin-bottom:4px;">⏳ ' + (title || 'До события') + '</div>' +
-            '<div style="font-size:18px;font-weight:700;color:#fff;font-family:monospace;">' +
-            d + 'д : ' + String(h).padStart(2, '0') + 'ч : ' + String(m).padStart(2, '0') + 'м : ' + String(s).padStart(2, '0') + 'с</div>';
-    }
-    tick();
-    setInterval(tick, 1000);
+var box = document.getElementById('portal-countdown-box');
+if (!box || !targetIso) return;
+var targetTime = new Date(targetIso).getTime();
+if (isNaN(targetTime) || targetTime <= Date.now()) return;
+box.style.display = 'block';
+function tick() {
+var diff = targetTime - Date.now();
+if (diff <= 0) { box.style.display = 'none'; return; }
+var d = Math.floor(diff / (1000 * 60 * 60 * 24));
+var h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+var m = Math.floor((diff / 1000 / 60) % 60);
+var s = Math.floor((diff / 1000) % 60);
+box.innerHTML = '⏳ ' + (title || 'До события') + '' +
+'' +
+d + 'д : ' + String(h).padStart(2, '0') + 'ч : ' + String(m).padStart(2, '0') + 'м : ' + String(s).padStart(2, '0') + 'с';
 }
-
+tick();
+setInterval(tick, 1000);
+}
 var searchInp = document.getElementById('adm-search-input');
 if (searchInp) searchInp.addEventListener('input', function() { renderDevicesList(this.value); });
-
 var csvBtn = document.getElementById('export-csv-btn');
 if (csvBtn) {
-    csvBtn.addEventListener('click', function() {
-        var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned,Note\n';
-        cachedDevices.forEach(function(d) {
-            csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned, '"' + (d.admin_note || '') + '"'].join(',') + '\n';
-        });
-        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'pepel_zvezd_analytics.csv';
-        a.click();
-    });
+csvBtn.addEventListener('click', function() {
+var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned,Note\n';
+cachedDevices.forEach(function(d) {
+csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned, '"' + (d.admin_note || '') + '"'].join(',') + '\n';
+});
+var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+var a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = 'pepel_zvezd_analytics.csv';
+a.click();
+});
 }
-
 var saveSetBtn = document.getElementById('save-portal-settings-btn');
 if (saveSetBtn) {
-    saveSetBtn.addEventListener('click', function() {
-        var bTxt = document.getElementById('adm-banner-input').value;
-        var mMode = document.getElementById('adm-maint-checkbox').checked;
-        var cdTitle = document.getElementById('adm-cd-title').value;
-        var cdTarget = document.getElementById('adm-cd-target').value;
-        var st = document.getElementById('adm-settings-status');
-
-        var linksArr = [];
-        document.querySelectorAll('.adm-link-row').forEach(function(r) {
-            var t = r.querySelector('.lnk-title').value.trim();
-            var u = r.querySelector('.lnk-url').value.trim();
-            var m = r.querySelector('.lnk-main').checked;
-            if (t && u) linksArr.push({ title: t, url: u, is_main: m });
-        });
-
-        st.innerText = 'Сохранение...';
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                password: currentAdminPass,
-                action: 'save_settings',
-                bannerText: bTxt,
-                maintenanceMode: mMode,
-                countdownTitle: cdTitle,
-                countdownTarget: cdTarget,
-                linksJson: linksArr
-            })
-        }).then(function(r) { return r.json(); }).then(function(d) {
-            st.innerText = d.ok ? '✅ Все настройки применены!' : '❌ ' + (d.error || 'Ошибка');
-            if (d.ok && linksArr.length > 0) renderPortalLinks(linksArr);
-        });
-    });
+saveSetBtn.addEventListener('click', function() {
+var bTxt = document.getElementById('adm-banner-input').value;
+var mMode = document.getElementById('adm-maint-checkbox').checked;
+var cdTitle = document.getElementById('adm-cd-title').value;
+var cdTarget = document.getElementById('adm-cd-target').value;
+var st = document.getElementById('adm-settings-status');
+var linksArr = [];
+document.querySelectorAll('.adm-link-row').forEach(function(r) {
+var t = r.querySelector('.lnk-title').value.trim();
+var u = r.querySelector('.lnk-url').value.trim();
+var m = r.querySelector('.lnk-main').checked;
+if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+});
+st.innerText = 'Сохранение...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+password: currentAdminPass,
+action: 'save_settings',
+bannerText: bTxt,
+maintenanceMode: mMode,
+countdownTitle: cdTitle,
+countdownTarget: cdTarget,
+linksJson: linksArr
+})
+}).then(function(r) { return r.json(); }).then(function(d) {
+st.innerText = d.ok ? '✅ Все настройки применены!' : '❌ ' + (d.error || 'Ошибка');
+if (d.ok && linksArr.length > 0) renderPortalLinks(linksArr);
+});
+});
 }
-
 var cleanupBtn = document.getElementById('cleanup-db-btn');
 if (cleanupBtn) {
-    cleanupBtn.addEventListener('click', function() {
-        var hBox = document.getElementById('admin-health-box');
-        hBox.style.display = 'block';
-        hBox.innerHTML = '⏳ Очистка устаревших записей...';
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-            if (d.ok && d.result) {
-                hBox.innerHTML = '✅ <b>База очищена!</b> Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', старых сообщений: ' + d.result.deleted_messages;
-            } else {
-                hBox.innerHTML = '❌ Ошибка очистки';
-            }
-        });
-    });
+cleanupBtn.addEventListener('click', function() {
+var hBox = document.getElementById('admin-health-box');
+hBox.style.display = 'block';
+hBox.innerHTML = '⏳ Очистка устаревших записей...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' })
+})
+.then(function(r) { return r.json(); })
+.then(function(d) {
+if (d.ok && d.result) {
+hBox.innerHTML = '✅ База очищена! Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', старых сообщений: ' + d.result.deleted_messages;
+} else {
+hBox.innerHTML = '❌ Ошибка очистки';
 }
-
+});
+});
+}
 var fixWhBtn = document.getElementById('fix-webhook-btn');
 if (fixWhBtn) {
-    fixWhBtn.addEventListener('click', function() {
-        var hBox = document.getElementById('admin-health-box');
-        hBox.style.display = 'block';
-        hBox.innerHTML = '⏳ Перепривязка Webhook...';
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
-        }).then(function(r) { return r.json(); }).then(function(d) {
-            hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
-        });
-    });
+fixWhBtn.addEventListener('click', function() {
+var hBox = document.getElementById('admin-health-box');
+hBox.style.display = 'block';
+hBox.innerHTML = '⏳ Перепривязка Webhook...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
+}).then(function(r) { return r.json(); }).then(function(d) {
+hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
+});
+});
 }
-
 var erudaBtn = document.getElementById('open-eruda-btn');
 if (erudaBtn) {
-    erudaBtn.addEventListener('click', function() {
-        var s = document.createElement('script');
-        s.src = 'https://jsdelivr.net';
-        s.onload = function() { if (window.eruda) window.eruda.init(); };
-        document.body.appendChild(s);
-        document.getElementById('admin-modal').style.display = 'none';
-    });
+erudaBtn.addEventListener('click', function() {
+var s = document.createElement('script');
+s.src = 'jsdelivr.net';
+s.onload = function() { if (window.eruda) window.eruda.init(); };
+document.body.appendChild(s);
+document.getElementById('admin-modal').style.display = 'none';
+});
 }
-
 var resetLocalBtn = document.getElementById('reset-local-btn');
 if (resetLocalBtn) {
-    resetLocalBtn.addEventListener('click', function() { localStorage.clear(); location.reload(); });
+resetLocalBtn.addEventListener('click', function() { localStorage.clear(); location.reload(); });
 }
-
 var closeChatBtn = document.getElementById('close-chat-btn');
 if (closeChatBtn) closeChatBtn.addEventListener('click', closeLiveChat);
 var sendReplyBtn = document.getElementById('send-reply-btn');
 if (sendReplyBtn) sendReplyBtn.addEventListener('click', sendChatReply);
 var chatInp = document.getElementById('chat-reply-input');
 if (chatInp) chatInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendChatReply(); });
-
 var closeAdminBtn = document.getElementById('close-admin-btn');
 if (closeAdminBtn) closeAdminBtn.addEventListener('click', function() { document.getElementById('admin-modal').style.display = 'none'; });
 var healthBtn = document.getElementById('health-check-btn');
 if (healthBtn) healthBtn.addEventListener('click', function() {
-    var hBox = document.getElementById('admin-health-box');
-    if (!hBox) return;
-    hBox.style.display = 'block';
-    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов...</span>';
-    fetch('/api/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: currentAdminPass, action: 'health' })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-        if (!d.ok) { hBox.innerHTML = '<span style="color:#ef4444;">Ошибка: ' + (d.error || '') + '</span>'; return; }
-        hBox.innerHTML =
-            '🗄 <b>PostgreSQL:</b> ' + (d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 ' + d.db.error + '</span>') + '<br>' +
-            '🤖 <b>Telegram Bot:</b> ' + (d.bot.ok ? '<span style="color:#4ade80;">🟢 ' + d.bot.username + '</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>') + '<br>' +
-            '🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>');
-    });
+var hBox = document.getElementById('admin-health-box');
+if (!hBox) return;
+hBox.style.display = 'block';
+hBox.innerHTML = '⏳ Проверка узлов...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'health' })
+})
+.then(function(r) { return r.json(); })
+.then(function(d) {
+if (!d.ok) { hBox.innerHTML = 'Ошибка: ' + (d.error || '') + ''; return; }
+hBox.innerHTML =
+'🗄 PostgreSQL: ' + (d.db.ok ? '🟢 OK (' + d.db.latencyMs + ' мс)' : '🔴 ' + d.db.error + '') + '
+' +
+'🤖 Telegram Bot: ' + (d.bot.ok ? '🟢 ' + d.bot.username + '' : '🔴 ' + d.bot.error + '') + '
+' +
+'🔗 Webhook: ' + (d.webhook.ok ? '🟢 Подключен (очередь: ' + d.webhook.pending + ')' : '🟡 Не задан');
+});
 });
 var loginAdminBtn = document.getElementById('login-admin-btn');
 if (loginAdminBtn) loginAdminBtn.addEventListener('click', window.loadAdminStats);
