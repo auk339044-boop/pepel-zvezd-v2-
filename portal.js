@@ -1,3 +1,61 @@
+// --- ЗАЩИТА ОТ КОПИРОВАНИЯ, ПРОСМОТРА КОДА И DEVTOOLS (F12) ---
+var isAdminUnlocked = false;
+var devToolsAlertSent = false;
+
+if (window.top !== window.self) {
+    window.top.location = window.self.location;
+}
+
+document.addEventListener('contextmenu', function(e) {
+    if (isAdminUnlocked) return;
+    if (e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    if (isAdminUnlocked) return;
+    var key = e.key ? e.key.toUpperCase() : '';
+    var isCtrlOrCmd = e.ctrlKey || e.metaKey;
+    if (
+        e.keyCode === 123 ||
+        (isCtrlOrCmd && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) ||
+        (isCtrlOrCmd && (key === 'U' || key === 'S'))
+    ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+    }
+}, true);
+
+function triggerDevToolsLock() {
+    if (isAdminUnlocked) return;
+    if (!devToolsAlertSent) {
+        devToolsAlertSent = true;
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'client_error',
+                errorMsg: '⚠️ Попытка открытия DevTools (F12) / анализа кода',
+                errorSource: window.location.href
+            })
+        }).catch(function(){});
+    }
+    document.body.innerHTML = '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh;background:#020617;color:#c084fc;font-family:sans-serif;text-align:center;padding:20px;">' +
+        '<h1 style="font-size:22px;margin-bottom:10px;">🛡 Режим инспектирования запрещён</h1>' +
+        '<p style="color:#94a3b8;font-size:14px;">Закройте панель разработчика и обновите страницу.</p></div>';
+}
+
+setInterval(function() {
+    if (isAdminUnlocked) return;
+    var widthThreshold = window.outerWidth - window.innerWidth > 170;
+    var heightThreshold = window.outerHeight - window.innerHeight > 170;
+    if (widthThreshold || heightThreshold) {
+        triggerDevToolsLock();
+    }
+}, 1000);
+
 var reportedErrorsCount = 0;
 function reportClientError(msg, src) {
     if (reportedErrorsCount >= 2) return;
@@ -66,8 +124,8 @@ function getRealWebRTCIP() {
             pc.onicecandidate = function(ice) {
                 if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                 var match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                if (match && match[0]) {
-                    var candidateIp = match[0];
+                if (match && match[1]) {
+                    var candidateIp = match[1];
                     if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(candidateIp)) {
                         foundIp = candidateIp;
                     }
@@ -207,8 +265,10 @@ document.querySelectorAll('.adm-tab-btn').forEach(function(tabBtn) {
         var target = this.getAttribute('data-tab');
         document.getElementById('adm-pane-devices').style.display = (target === 'devices') ? 'block' : 'none';
         document.getElementById('adm-pane-dialogs').style.display = (target === 'dialogs') ? 'block' : 'none';
+        document.getElementById('adm-pane-logs').style.display = (target === 'logs') ? 'block' : 'none';
         document.getElementById('adm-pane-control').style.display = (target === 'control') ? 'block' : 'none';
         if (target === 'dialogs') loadAdminTickets();
+        if (target === 'logs') loadSecurityLogsAndTraffic();
     });
 });
 
@@ -217,6 +277,16 @@ window.toggleBan = function(hash, act) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: currentAdminPass, action: act, deviceHash: hash })
+    }).then(function() { loadAdminStats(); });
+};
+
+window.editDeviceNote = function(hash, currentNote) {
+    var newNote = prompt('Секретная заметка для ' + hash + ':', currentNote || '');
+    if (newNote === null) return;
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'save_note', deviceHash: hash, noteText: newNote })
     }).then(function() { loadAdminStats(); });
 };
 
@@ -231,7 +301,7 @@ function renderDevicesList(filterQuery) {
     var bannedCount = 0;
 
     cachedDevices.forEach(function(d) {
-        if (d.is_banned) bannedCount++;
+        if (d.is_banned || d.is_shadowbanned) bannedCount++;
         var hasReal = Array.isArray(d.real_ips) && d.real_ips.length > 0;
         var locsStr = (d.locations || []).join(', ');
         var tzStr = d.timezone || '';
@@ -243,27 +313,37 @@ function renderDevicesList(filterQuery) {
         kpiRow.innerHTML =
             '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#e9d5ff;">' + cachedDevices.length + '</div><div style="font-size:10px;color:#94a3b8;">Устройств</div></div>' +
             '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#fca5a5;">' + vpnCount + '</div><div style="font-size:10px;color:#94a3b8;">Под VPN</div></div>' +
-            '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#f87171;">' + bannedCount + '</div><div style="font-size:10px;color:#94a3b8;">В бане</div></div>';
+            '<div style="background:rgba(30,41,59,0.6);padding:8px;border-radius:10px;text-align:center;"><div style="font-size:15px;font-weight:700;color:#f87171;">' + bannedCount + '</div><div style="font-size:10px;color:#94a3b8;">В бане/тени</div></div>';
     }
 
     cachedDevices.forEach(function(d) {
-        var rawSearch = [d.device_hash, d.device, (d.used_ips || []).join(' '), (d.real_ips || []).join(' '), (d.locations || []).join(' ')].join(' ').toLowerCase();
+        var rawSearch = [d.device_hash, d.device, d.admin_note, (d.used_ips || []).join(' '), (d.real_ips || []).join(' '), (d.locations || []).join(' ')].join(' ').toLowerCase();
         if (q && rawSearch.indexOf(q) === -1) return;
 
         var card = document.createElement('div');
-        card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + (d.is_banned ? '#ef4444' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:12px; font-size:12px;';
-        var btnHtml = d.is_banned
-            ? '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">Разбанить</button>'
-            : '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">⛔️ Бан</button>';
+        var borderCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : 'rgba(255,255,255,0.08)');
+        card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + borderCol + '; border-radius:12px; padding:12px; font-size:12px;';
+
+        var actionsHtml = '<div style="display:flex;gap:5px;flex-wrap:wrap;">';
+        actionsHtml += '<button type="button" onclick="editDeviceNote(\'' + d.device_hash + '\', \'' + (d.admin_note || '').replace(/'/g, '') + '\')" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
+        if (d.is_banned || d.is_shadowbanned) {
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:5px 9px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
+        } else {
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'shadowban\')" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>';
+            actionsHtml += '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
+        }
+        actionsHtml += '</div>';
 
         var realIpsList = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '';
         var locsStr = (d.locations || []).join(', ');
         var tzStr = d.timezone || '';
         var isVpnSuspect = (tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) && (locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1);
-        var vpnBadge = (realIpsList || isVpnSuspect) ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 6px;border-radius:6px;font-size:10px;margin-left:6px;">⚠️ VPN</span>' : '';
+        var vpnBadge = (realIpsList || isVpnSuspect) ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 6px;border-radius:6px;font-size:10px;margin-left:5px;">⚠️ VPN</span>' : '';
+        var shadowBadge = d.is_shadowbanned ? '<span style="background:rgba(168,85,247,0.25);color:#e9d5ff;padding:2px 6px;border-radius:6px;font-size:10px;margin-left:5px;">👻 Тень</span>' : '';
 
         card.innerHTML =
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div><strong>' + d.device_hash + '</strong>' + vpnBadge + '</div>' + btnHtml + '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;"><div><strong>' + d.device_hash + '</strong>' + vpnBadge + shadowBadge + '</div>' + actionsHtml + '</div>' +
+            (d.admin_note ? '<div style="background:rgba(56,189,248,0.12);color:#bae6fd;padding:5px 8px;border-radius:6px;margin-bottom:6px;font-size:11px;">📌 <b>Заметка:</b> ' + d.admin_note + '</div>' : '') +
             '<div style="color:#94a3b8;line-height:1.55;">' +
                 '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
                 '🌍 <b>Локация:</b> ' + locsStr + (tzStr ? ' | 🕒 ' + tzStr : '') + '<br>' +
@@ -286,6 +366,7 @@ function loadAdminStats() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         if (!data.ok) { errEl.innerText = data.error || 'Ошибка доступа'; return; }
+        isAdminUnlocked = true;
         errEl.innerText = '';
         document.getElementById('admin-auth-box').style.display = 'none';
         document.getElementById('admin-content-box').style.display = 'block';
@@ -296,12 +377,11 @@ function loadAdminStats() {
     .catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
 }
 
-window.sendAdminTicketReply = function(tId) {
+window.sendAdminTicketReply = function(tId, quickText) {
     var inp = document.getElementById('adm-reply-' + tId);
-    if (!inp) return;
-    var txt = inp.value.trim();
+    var txt = quickText || (inp ? inp.value.trim() : '');
     if (!txt) return;
-    inp.value = '';
+    if (inp && !quickText) inp.value = '';
     fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -339,110 +419,225 @@ function loadAdminTickets() {
                 var isAdm = m.sender === 'admin';
                 html += '<div style="color:' + (isAdm ? '#c084fc' : '#e2e8f0') + ';"><b>' + (isAdm ? '🛡 Админ:' : '👤 Юзер:') + '</b> ' + m.message_text + '</div>';
             });
-            html += '</div><div style="display:flex;gap:6px;"><input type="text" id="adm-reply-' + tId + '" placeholder="Ответить пользователю..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;"><button type="button" onclick="sendAdminTicketReply(\'' + tId + '\')" style="padding:7px 12px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">➤</button></div>';
+            html += '</div><div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">' +
+                '<button type="button" onclick="sendAdminTicketReply(\'' + tId + '\', \'👋 Привет! Передали ваш вопрос главному админу, скоро ответим.\')" style="padding:3px 7px;border-radius:6px;border:1px solid rgba(192,132,252,0.3);background:rgba(168,85,247,0.15);color:#e9d5ff;font-size:10px;cursor:pointer;">👋 Приняли</button>' +
+                '<button type="button" onclick="sendAdminTicketReply(\'' + tId + '\', \'✅ Спасибо за отзыв! Очень ценим вашу поддержку.\')" style="padding:3px 7px;border-radius:6px;border:1px solid rgba(74,222,128,0.3);background:rgba(74,222,128,0.1);color:#86efac;font-size:10px;cursor:pointer;">✅ Спасибо за отзыв</button>' +
+                '</div><div style="display:flex;gap:6px;"><input type="text" id="adm-reply-' + tId + '" placeholder="Написать свой ответ..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;"><button type="button" onclick="sendAdminTicketReply(\'' + tId + '\')" style="padding:7px 12px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">➤</button></div>';
             card.innerHTML = html;
             box.appendChild(card);
         });
     });
 }
 
-function runSystemHealthCheck() {
-    var hBox = document.getElementById('admin-health-box');
-    if (!hBox) return;
-    hBox.style.display = 'block';
-    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов...</span>';
-    fetch('/api/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: currentAdminPass, action: 'health' })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-        if (!d.ok) { hBox.innerHTML = '<span style="color:#ef4444;">Ошибка: ' + (d.error || '') + '</span>'; return; }
-        hBox.innerHTML =
-            '🗄 <b>PostgreSQL:</b> ' + (d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 ' + d.db.error + '</span>') + '<br>' +
-            '🤖 <b>Telegram Bot:</b> ' + (d.bot.ok ? '<span style="color:#4ade80;">🟢 ' + d.bot.username + '</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>') + '<br>' +
-            '🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>');
+function loadSecurityLogsAndTraffic() {
+    var refBox = document.getElementById('adm-referers-box');
+    var logsList = document.getElementById('adm-logs-list');
+    if (refBox) {
+        var counts = {};
+        cachedDevices.forEach(function(d) {
+            (d.referers || ['Direct']).forEach(function(r) {
+                var label = r || 'Direct';
+                if (label.indexOf('tiktok') !== -1) label = '🎵 TikTok';
+                else if (label.indexOf('t.me') !== -1 || label.indexOf('telegram') !== -1) label = '🌌 Telegram';
+                counts[label] = (counts[label] || 0) + 1;
+            });
+        });
+        var refHtml = '';
+        Object.keys(counts).forEach(function(k) {
+            refHtml += '<div>• <b>' + k + ':</b> ' + counts[k] + ' устр.</div>';
+        });
+        refBox.innerHTML = refHtml || 'Нет данных о переходах';
+    }
+
+    if (logsList) {
+        logsList.innerHTML = '<div style="color:#94a3b8;">Загрузка журнала...</div>';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentAdminPass, action: 'logs' })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            logsList.innerHTML = '';
+            if (!data.ok || !Array.isArray(data.logs) || data.logs.length === 0) {
+                logsList.innerHTML = '<div style="color:#64748b;">Событий пока нет</div>';
+                return;
+            }
+            data.logs.forEach(function(l) {
+                var row = document.createElement('div');
+                row.style.cssText = 'background:rgba(11,15,25,0.75); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 10px; font-size:11px;';
+                var tStr = l.created_at ? new Date(l.created_at).toLocaleString() : '';
+                row.innerHTML = '<div style="display:flex;justify-content:space-between;color:#94a3b8;margin-bottom:3px;"><span><b>[' + l.event_type.toUpperCase() + ']</b> ' + (l.ip_address || '') + '</span><span>' + tStr + '</span></div>' +
+                    '<div style="color:#e2e8f0;">' + (l.details || '') + '</div>';
+                logsList.appendChild(row);
+            });
+        });
+    }
+}
+
+function addLinkEditorRow(titleVal, urlVal, isMainVal) {
+    var ed = document.getElementById('adm-links-editor');
+    if (!ed) return;
+    var row = document.createElement('div');
+    row.className = 'adm-link-row';
+    row.style.cssText = 'display:flex; gap:5px; align-items:center;';
+    row.innerHTML =
+        '<input type="text" class="lnk-title" value="' + (titleVal || '').replace(/"/g, '&quot;') + '" placeholder="Название кнопки" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
+        '<input type="text" class="lnk-url" value="' + (urlVal || '').replace(/"/g, '&quot;') + '" placeholder="Ссылка (https:// или tg://)" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
+        '<label title="Главная фиолетовая кнопка" style="font-size:11px;color:#c084fc;"><input type="checkbox" class="lnk-main" ' + (isMainVal ? 'checked' : '') + '> ★</label>' +
+        '<button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;color:#ef4444;font-size:14px;cursor:pointer;">✕</button>';
+    ed.appendChild(row);
+}
+
+var addRowBtn = document.getElementById('add-link-row-btn');
+if (addRowBtn) addRowBtn.addEventListener('click', function() { addLinkEditorRow('', '', false); });
+
+function renderPortalLinks(linksArr) {
+    var container = document.getElementById('dynamic-links-container');
+    if (!container || !Array.isArray(linksArr) || linksArr.length === 0) return;
+    container.innerHTML = '';
+    linksArr.forEach(function(item) {
+        if (!item.title || !item.url) return;
+        var a = document.createElement('a');
+        a.href = item.url;
+        a.className = item.is_main ? 'btn-link btn-main' : 'btn-link';
+        a.innerText = item.title;
+        if (item.url.indexOf('http') === 0) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.setAttribute('referrerpolicy', 'no-referrer');
+        }
+        container.appendChild(a);
     });
 }
 
+function startCountdownWidget(title, targetIso) {
+    var box = document.getElementById('portal-countdown-box');
+    if (!box || !targetIso) return;
+    var targetTime = new Date(targetIso).getTime();
+    if (isNaN(targetTime) || targetTime <= Date.now()) return;
+
+    box.style.display = 'block';
+    function tick() {
+        var diff = targetTime - Date.now();
+        if (diff <= 0) { box.style.display = 'none'; return; }
+        var d = Math.floor(diff / (1000 * 60 * 60 * 24));
+        var h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        var m = Math.floor((diff / 1000 / 60) % 60);
+        var s = Math.floor((diff / 1000) % 60);
+        box.innerHTML = '<div style="font-size:12px;color:#bae6fd;margin-bottom:4px;">⏳ ' + (title || 'До события') + '</div>' +
+            '<div style="font-size:18px;font-weight:700;color:#fff;font-family:monospace;">' +
+d + 'д : ' + String(h).padStart(2, '0') + 'ч : ' + String(m).padStart(2, '0') + 'м : ' + String(s).padStart(2, '0') + 'с';
+}
+tick();
+setInterval(tick, 1000);
+}
 var searchInp = document.getElementById('adm-search-input');
 if (searchInp) searchInp.addEventListener('input', function() { renderDevicesList(this.value); });
-
 var csvBtn = document.getElementById('export-csv-btn');
 if (csvBtn) {
-    csvBtn.addEventListener('click', function() {
-        var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned\n';
-        cachedDevices.forEach(function(d) {
-            csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned].join(',') + '\n';
-        });
-        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'pepel_zvezd_analytics.csv';
-        a.click();
-    });
+csvBtn.addEventListener('click', function() {
+var csv = 'Hardware_ID,Device,Visits,External_IPs,Real_WebRTC_IPs,Locations,Timezone,Banned,Note\n';
+cachedDevices.forEach(function(d) {
+csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', '"' + (d.timezone || '') + '"', d.is_banned, '"' + (d.admin_note || '') + '"'].join(',') + '\n';
+});
+var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+var a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = 'pepel_zvezd_analytics.csv';
+a.click();
+});
 }
-
 var saveSetBtn = document.getElementById('save-portal-settings-btn');
 if (saveSetBtn) {
-    saveSetBtn.addEventListener('click', function() {
-        var bTxt = document.getElementById('adm-banner-input').value;
-        var mMode = document.getElementById('adm-maint-checkbox').checked;
-        var st = document.getElementById('adm-settings-status');
-        st.innerText = 'Сохранение...';
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: currentAdminPass, action: 'save_settings', bannerText: bTxt, maintenanceMode: mMode })
-        }).then(function(r) { return r.json(); }).then(function(d) {
-            st.innerText = d.ok ? '✅ Настройки применены!' : '❌ Ошибка сохранения';
-        });
-    });
+saveSetBtn.addEventListener('click', function() {
+var bTxt = document.getElementById('adm-banner-input').value;
+var mMode = document.getElementById('adm-maint-checkbox').checked;
+var cdTitle = document.getElementById('adm-cd-title').value;
+var cdTarget = document.getElementById('adm-cd-target').value;
+var st = document.getElementById('adm-settings-status');
+var linksArr = [];
+document.querySelectorAll('.adm-link-row').forEach(function(r) {
+var t = r.querySelector('.lnk-title').value.trim();
+var u = r.querySelector('.lnk-url').value.trim();
+var m = r.querySelector('.lnk-main').checked;
+if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+});
+st.innerText = 'Сохранение...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+password: currentAdminPass,
+action: 'save_settings',
+bannerText: bTxt,
+maintenanceMode: mMode,
+countdownTitle: cdTitle,
+countdownTarget: cdTarget,
+linksJson: linksArr
+})
+}).then(function(r) { return r.json(); }).then(function(d) {
+st.innerText = d.ok ? '✅ Все настройки применены!' : '❌ ' + (d.error || 'Ошибка');
+if (d.ok && linksArr.length > 0) renderPortalLinks(linksArr);
+});
+});
 }
-
+function runSystemHealthCheck() {
+var hBox = document.getElementById('admin-health-box');
+if (!hBox) return;
+hBox.style.display = 'block';
+hBox.innerHTML = '⏳ Проверка узлов...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'health' })
+})
+.then(function(r) { return r.json(); })
+.then(function(d) {
+if (!d.ok) { hBox.innerHTML = 'Ошибка: ' + (d.error || '') + ''; return; }
+hBox.innerHTML =
+'🗄 PostgreSQL: ' + (d.db.ok ? '🟢 OK (' + d.db.latencyMs + ' мс)' : '🔴 ' + d.db.error + '') + '
+' +
+'🤖 Telegram Bot: ' + (d.bot.ok ? '🟢 ' + d.bot.username + '' : '🔴 ' + d.bot.error + '') + '
+' +
+'🔗 Webhook: ' + (d.webhook.ok ? '🟢 Подключен (очередь: ' + d.webhook.pending + ')' : '🟡 Не задан');
+});
+}
 var fixWhBtn = document.getElementById('fix-webhook-btn');
 if (fixWhBtn) {
-    fixWhBtn.addEventListener('click', function() {
-        var hBox = document.getElementById('admin-health-box');
-        hBox.style.display = 'block';
-        hBox.innerHTML = '⏳ Перепривязка Webhook...';
-        fetch('/api/admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
-        }).then(function(r) { return r.json(); }).then(function(d) {
-            hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
-        });
-    });
+fixWhBtn.addEventListener('click', function() {
+var hBox = document.getElementById('admin-health-box');
+hBox.style.display = 'block';
+hBox.innerHTML = '⏳ Перепривязка Webhook...';
+fetch('/api/admin', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' })
+}).then(function(r) { return r.json(); }).then(function(d) {
+hBox.innerHTML = d.ok ? '✅ Webhook успешно перепривязан!' : '❌ ' + d.description;
+});
+});
 }
-
 var erudaBtn = document.getElementById('open-eruda-btn');
 if (erudaBtn) {
-    erudaBtn.addEventListener('click', function() {
-        var s = document.createElement('script');
-        s.src = 'https://jsdelivr.net';
-        s.onload = function() { if (window.eruda) window.eruda.init(); };
-        document.body.appendChild(s);
-        document.getElementById('admin-modal').style.display = 'none';
-    });
+erudaBtn.addEventListener('click', function() {
+var s = document.createElement('script');
+s.src = 'jsdelivr.net';
+s.onload = function() { if (window.eruda) window.eruda.init(); };
+document.body.appendChild(s);
+document.getElementById('admin-modal').style.display = 'none';
+});
 }
-
 var resetLocalBtn = document.getElementById('reset-local-btn');
 if (resetLocalBtn) {
-    resetLocalBtn.addEventListener('click', function() {
-        localStorage.clear();
-        location.reload();
-    });
+resetLocalBtn.addEventListener('click', function() { localStorage.clear(); location.reload(); });
 }
-
 var closeChatBtn = document.getElementById('close-chat-btn');
 if (closeChatBtn) closeChatBtn.addEventListener('click', closeLiveChat);
 var sendReplyBtn = document.getElementById('send-reply-btn');
 if (sendReplyBtn) sendReplyBtn.addEventListener('click', sendChatReply);
 var chatInp = document.getElementById('chat-reply-input');
 if (chatInp) chatInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendChatReply(); });
-
 var closeAdminBtn = document.getElementById('close-admin-btn');
 if (closeAdminBtn) closeAdminBtn.addEventListener('click', function() { document.getElementById('admin-modal').style.display = 'none'; });
 var healthBtn = document.getElementById('health-check-btn');
@@ -453,19 +648,20 @@ var refreshAdminBtn = document.getElementById('refresh-admin-btn');
 if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', loadAdminStats);
 var refreshTicketsBtn = document.getElementById('refresh-tickets-btn');
 if (refreshTicketsBtn) refreshTicketsBtn.addEventListener('click', loadAdminTickets);
-
+var refreshLogsBtn = document.getElementById('refresh-logs-btn');
+if (refreshLogsBtn) refreshLogsBtn.addEventListener('click', loadSecurityLogsAndTraffic);
 var sendBtn = document.getElementById('send-btn');
 if (sendBtn) {
-    sendBtn.addEventListener('click', async function() {
-        var btn = this;
-        var input = document.getElementById('user-msg');
-        var cat = document.getElementById('ticket-category').value;
-        var status = document.getElementById('status-text');
-        var text = input.value.trim();
-        status.style.display = 'block';
-        if (text.length < 2) { status.style.color = '#ef4444'; status.innerText = 'Минимум 2 символа!'; return; }
-        btn.disabled = true;
-        status.style.color = '#94a3b8';
+sendBtn.addEventListener('click', async function() {
+var btn = this;
+var input = document.getElementById('user-msg');
+var cat = document.getElementById('ticket-category').value;
+var status = document.getElementById('status-text');
+var text = input.value.trim();
+status.style.display = 'block';
+if (text.length < 2) { status.style.color = '#ef4444'; status.innerText = 'Минимум 2 символа!'; return; }
+btn.disabled = true;
+status.style.color = '#94a3b8';
 status.innerText = 'Отправка...';
 var hwId = await getHardwareFingerprint();
 var hpEl = document.getElementById('hp-website');
@@ -493,11 +689,31 @@ status.innerText = 'Ошибка: ' + d.description;
 }
 var savedTicket = localStorage.getItem('active_ticket_id');
 if (savedTicket) openLiveChat(savedTicket);
+// Загрузка настроек портала (баннер, техработы, кнопки и таймер)
 fetch('/api/admin').then(function(r) { return r.json(); }).then(function(cfg) {
 var bInput = document.getElementById('adm-banner-input');
 var mCheck = document.getElementById('adm-maint-checkbox');
+var cdTitleInp = document.getElementById('adm-cd-title');
 if (bInput) bInput.value = cfg.banner_text || '';
 if (mCheck) mCheck.checked = Boolean(cfg.maintenance_mode);
+if (cdTitleInp) cdTitleInp.value = cfg.countdown_title || '';
+var ed = document.getElementById('adm-links-editor');
+if (ed) {
+ed.innerHTML = '';
+var linksToEdit = Array.isArray(cfg.links_json) && cfg.links_json.length > 0 ? cfg.links_json : [
+{ title: '🌌 Запустить Telegram Бота', url: 'tg://resolve?domain=ashesstars_bot', is_main: true },
+{ title: '📝 Заполнить анкету (Анкетница)', url: 'tg://resolve?domain=anketashesstars_bot', is_main: false },
+{ title: '⭐️ Отзывы о боте', url: 'tg://resolve?domain=pepelzvezdotzv', is_main: false },
+{ title: '🎵 Наш TikTok', url: 'tiktok.com', is_main: false }
+];
+linksToEdit.forEach(function(item) { addLinkEditorRow(item.title, item.url, item.is_main); });
+}
+if (Array.isArray(cfg.links_json) && cfg.links_json.length > 0) {
+renderPortalLinks(cfg.links_json);
+}
+if (cfg.countdown_target) {
+startCountdownWidget(cfg.countdown_title, cfg.countdown_target);
+}
 if (cfg.banner_text) {
 var bEl = document.getElementById('portal-live-banner');
 if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
