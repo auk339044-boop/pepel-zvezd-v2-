@@ -67,12 +67,6 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
     return null;
 }
 
-            return first.reason || 'Доступ ограничен';
-        }
-    } catch (e) {}
-    return null;
-}
-
 async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason) {
     if (!supabaseUrl || !supabaseKey || !deviceHash || deviceHash === 'fp_fallback') return;
     try {
@@ -80,7 +74,8 @@ async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason
         const payload = JSON.stringify({
             device_hash: String(deviceHash).trim(),
             reason: reason,
-            expires_at: null
+            expires_at: null,
+            is_shadow: false
         });
         await httpsRequest({
             hostname: new URL(baseOrigin).hostname,
@@ -153,17 +148,31 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
     }
 
-       const banInfo = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
+    const banInfo = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
     if (banInfo) {
         if (banInfo.isShadow) {
-            // Имитируем успешную отправку для тролля (тихий сброс без тревоги админов)
             return res.status(200).json({ ok: true, ticketId: String(Math.floor(1000000 + Math.random() * 9000000)) });
         }
         return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banInfo.reason})` });
     }
 
-    if (banReason) {
-        return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banReason})` });
+    // Проверка блокировки подсети (/24 Subnet Ban)
+    if (SUPABASE_URL && SUPABASE_KEY && clientIp && clientIp.includes('.')) {
+        try {
+            const clientSubnet = clientIp.split('.').slice(0, 3).join('.') + '.0/24';
+            const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
+            const subRes = await httpsRequest({
+                hostname: new URL(baseOrigin).hostname,
+                port: 443,
+                path: `/rest/v1/banned_subnets?subnet=eq.${encodeURIComponent(clientSubnet)}&select=reason`,
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': SUPABASE_KEY.trim() }
+            });
+            if (Array.isArray(subRes.data) && subRes.data.length > 0) {
+                return res.status(403).json({ ok: false, description: `⛔️ Подсеть заблокирована (${subRes.data[0].reason})` });
+            }
+        } catch (e) {}
     }
 
     if (!text || typeof text !== 'string' || text.trim().length < 2) {
