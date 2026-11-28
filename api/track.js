@@ -66,12 +66,12 @@ export default async function handler(req, res) {
     const cleanTz = timezone ? String(timezone).trim().slice(0, 60) : null;
 
     try {
-        // 1. Проверка активного бана или временного мута
+        // 1. Проверка активного бана или временного мута (игнорируем теневой бан, чтобы не показывать заглушку)
         if (cleanHash && cleanHash !== 'fp_fallback') {
             const banRes = await httpsRequest({
                 hostname: hostname,
                 port: 443,
-                path: `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at`,
+                path: `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at,is_shadow`,
                 method: 'GET',
                 family: 4,
                 headers: { 'apikey': apiKey }
@@ -79,18 +79,18 @@ export default async function handler(req, res) {
 
             if (Array.isArray(banRes.data) && banRes.data.length > 0) {
                 const banRow = banRes.data.shift();
-                if (!banRow.expires_at || new Date(banRow.expires_at) > new Date()) {
+                if (!banRow.is_shadow && (!banRow.expires_at || new Date(banRow.expires_at) > new Date())) {
                     return res.status(200).json({ ok: true, banned: true, reason: banRow.reason });
                 }
             }
         }
-
         // 2. Авто-бан при обнаружении Selenium / Puppeteer
         if (isBot === true && cleanHash && cleanHash !== 'fp_fallback') {
             const botBanPayload = JSON.stringify({
                 device_hash: cleanHash,
                 reason: 'Авто-бан: эмулятор / бот (Headless)',
-                expires_at: null
+                expires_at: null,
+                is_shadow: false
             });
             await httpsRequest({
                 hostname: hostname,
@@ -108,7 +108,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true, banned: true, reason: 'Обнаружена автоматизация (Бот)' });
         }
 
-        // 3. Запись визита в базу (с фиксацией VPN IP и реального WebRTC IP)
+        // 3. Запись визита в базу (с фиксацией VPN IP, реального WebRTC IP и часового пояса)
         const insertPayload = JSON.stringify({
             ip_address: ip,
             subnet: subnet,
