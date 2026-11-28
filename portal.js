@@ -694,11 +694,26 @@ renderPortalLinks(cfg.links_json);
 if (cfg.countdown_target) {
 startCountdownWidget(cfg.countdown_title, cfg.countdown_target);
 }
-if (cfg.banner_text) {
-var bEl = document.getElementById('portal-live-banner');
-if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
-}
+    if (cfg.banner_text) {
+        var bEl = document.getElementById('portal-live-banner');
+        if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; }
+    }
+    if (cfg.maintenance_mode) {
+        var wrap = document.getElementById('portal-main-wrapper');
+        if (wrap) {
+            wrap.innerHTML = '<div class="panel-card"><div class="star-glow-effect"></div><div class="profile-star" id="star-trigger"></div><h1>Технические работы</h1><p class="description" style="margin-top:12px;">Портал «Пепел звёзд» временно обновляется. Скоро вернёмся в эфир!</p></div>';
+            var newStar = document.getElementById('star-trigger');
+            if (newStar) {
+                newStar.addEventListener('click', function() {
+                    starClicks++;
+                    if (starClicks >= 5) { starClicks = 0; openAdminModal(); }
+                    setTimeout(function() { starClicks = 0; }, 2500);
+                });
+            }
+        }
+    }
 }).catch(function(){});
+
 setTimeout(async function() {
 var hwId = await getHardwareFingerprint();
 var realIp = await getRealWebRTCIP();
