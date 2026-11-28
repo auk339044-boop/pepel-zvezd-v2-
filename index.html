@@ -5,167 +5,49 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Пепел звезд | Официальные ссылки</title>
     <style>
-        :root {
-            --bg-color: #0b0f19;
-            --card-bg: rgba(30, 41, 59, 0.45);
-            --text-color: #f8fafc;
-            --accent-color: #c084fc;
-            --hover-color: #e9d5ff;
-        }
+        :root { --bg-color: #0b0f19; --card-bg: rgba(30, 41, 59, 0.45); --text-color: #f8fafc; --accent-color: #c084fc; --hover-color: #e9d5ff; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
-            overflow-x: hidden;
-            position: relative;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
+            background-color: var(--bg-color); color: var(--text-color);
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; padding: 20px; overflow-x: hidden; position: relative;
+            -webkit-user-select: none; user-select: none;
         }
-        input, textarea, #chat-messages-list {
-            -webkit-user-select: text;
-            -moz-user-select: text;
-            -ms-user-select: text;
-            user-select: text;
-        }
-        .space-bg {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #0f172a 50%, #020617 100%);
-            z-index: -2;
-        }
+        input, textarea, #chat-messages-list { -webkit-user-select: text; user-select: text; }
+        .space-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #0f172a 50%, #020617 100%); z-index: -2; }
         .stars-overlay {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-image: 
-                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px),
-                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px),
-                radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 40px);
-            background-size: 550px 550px, 350px 350px, 250px 250px;
-            background-position: 0 0, 40px 60px, 130px 270px;
-            z-index: -1;
-            animation: spaceMove 120s linear infinite;
+            background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px), radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px);
+            background-size: 550px 550px, 350px 350px; z-index: -1; animation: spaceMove 120s linear infinite;
         }
-        @keyframes spaceMove {
-            from { background-position: 0 0, 40px 60px, 130px 270px; }
-            to { background-position: 550px 1100px, 1400px 1050px, 1000px 1350px; }
-        }
-        .main-wrapper {
-            width: 100%; max-width: 450px;
-            display: flex; flex-direction: column; gap: 20px;
-        }
-        .live-banner {
-            display: none;
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 7, 100, 0.6));
-            border: 1px solid rgba(192, 132, 252, 0.45);
-            border-radius: 16px;
-            padding: 12px 16px;
-            font-size: 13px;
-            color: #f3e8ff;
-            text-align: center;
-            box-shadow: 0 8px 25px rgba(168, 85, 247, 0.2);
-            backdrop-filter: blur(8px);
-        }
-        .countdown-box {
-            display: none;
-            background: rgba(15, 23, 42, 0.75);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            border-radius: 16px;
-            padding: 14px;
-            text-align: center;
-            backdrop-filter: blur(8px);
-        }
-        .panel-card {
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            padding: 28px 24px; border-radius: 24px;
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
-            text-align: center; position: relative;
-        }
-        .profile-star {
-            width: 80px; height: 80px; margin: 0 auto 20px; position: relative; background: #fff;
-            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-            animation: pulseGlow 4s ease-in-out infinite alternate; cursor: pointer;
-        }
-        @keyframes pulseGlow {
-            0% { transform: scale(0.95) rotate(0deg); background: #f3e8ff; }
-            100% { transform: scale(1.05) rotate(5deg); background: #ffffff; }
-        }
-        .star-glow-effect {
-            position: absolute; width: 110px; height: 110px;
-            background: radial-gradient(circle, rgba(192,132,252,0.4) 0%, transparent 70%);
-            top: 20px; left: 50%; transform: translateX(-50%); z-index: -1; pointer-events: none;
-        }
-        h1 {
-            font-size: 26px; font-weight: 700; margin-bottom: 8px; letter-spacing: 1px;
-            background: linear-gradient(135deg, #fff 30%, #c084fc 100%);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-        }
+        @keyframes spaceMove { from { background-position: 0 0, 40px 60px; } to { background-position: 550px 1100px, 1400px 1050px; } }
+        .main-wrapper { width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 20px; }
+        .live-banner { display: none; background: linear-gradient(135deg, rgba(168,85,247,0.25), rgba(59,7,100,0.6)); border: 1px solid rgba(192,132,252,0.45); border-radius: 16px; padding: 12px 16px; font-size: 13px; color: #f3e8ff; text-align: center; }
+        .countdown-box { display: none; background: rgba(15,23,42,0.75); border: 1px solid rgba(56,189,248,0.35); border-radius: 16px; padding: 14px; text-align: center; }
+        .panel-card { backdrop-filter: blur(10px); padding: 28px 24px; border-radius: 24px; background: rgba(15,23,42,0.55); border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.55); text-align: center; position: relative; }
+        .profile-star { width: 80px; height: 80px; margin: 0 auto 20px; position: relative; background: #fff; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: pulseGlow 4s ease-in-out infinite alternate; cursor: pointer; }
+        @keyframes pulseGlow { 0% { transform: scale(0.95) rotate(0deg); background: #f3e8ff; } 100% { transform: scale(1.05) rotate(5deg); background: #ffffff; } }
+        .star-glow-effect { position: absolute; width: 110px; height: 110px; background: radial-gradient(circle, rgba(192,132,252,0.4) 0%, transparent 70%); top: 20px; left: 50%; transform: translateX(-50%); z-index: -1; pointer-events: none; }
+        h1 { font-size: 26px; font-weight: 700; margin-bottom: 8px; letter-spacing: 1px; background: linear-gradient(135deg, #fff 30%, #c084fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
         .description { font-size: 14px; color: #94a3b8; margin-bottom: 20px; }
-        .about-spoiler {
-            background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(192, 132, 252, 0.18);
-            border-radius: 14px; padding: 12px 16px; margin-bottom: 22px;
-            text-align: left; font-size: 13px; color: #cbd5e1;
-        }
-        .about-spoiler summary {
-            cursor: pointer; font-weight: 600; color: #e9d5ff; list-style: none;
-            display: flex; justify-content: space-between; align-items: center; user-select: none;
-        }
+        .about-spoiler { background: rgba(15,23,42,0.65); border: 1px solid rgba(192,132,252,0.18); border-radius: 14px; padding: 12px 16px; margin-bottom: 22px; text-align: left; font-size: 13px; color: #cbd5e1; }
+        .about-spoiler summary { cursor: pointer; font-weight: 600; color: #e9d5ff; list-style: none; display: flex; justify-content: space-between; align-items: center; }
         .about-spoiler summary::-webkit-details-marker { display: none; }
-        .about-spoiler p {
-            margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06);
-            line-height: 1.5; color: #94a3b8;
-        }
+        .about-spoiler p { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); line-height: 1.5; color: #94a3b8; }
         .links-container { display: flex; flex-direction: column; gap: 14px; }
-        .btn-link {
-            display: block; background-color: var(--card-bg); color: var(--text-color);
-            text-decoration: none; padding: 15px 22px; border-radius: 14px;
-            font-size: 15px; font-weight: 600; transition: all 0.25s ease;
-            border: 1px solid rgba(255, 255, 255, 0.08); cursor: pointer;
-        }
-        .btn-link:hover {
-            transform: translateY(-2px); background-color: rgba(192, 132, 252, 0.16);
-            border-color: var(--accent-color); box-shadow: 0 0 20px rgba(192, 132, 252, 0.3);
-        }
-        .btn-main {
-            background: linear-gradient(135deg, #6b21a8 0%, #3b0764 100%);
-            border: 1px solid rgba(192, 132, 252, 0.35); box-shadow: 0 4px 15px rgba(107, 33, 168, 0.45);
-        }
+        .btn-link { display: block; background-color: var(--card-bg); color: var(--text-color); text-decoration: none; padding: 15px 22px; border-radius: 14px; font-size: 15px; font-weight: 600; transition: all 0.25s ease; border: 1px solid rgba(255,255,255,0.08); cursor: pointer; }
+        .btn-link:hover { transform: translateY(-2px); background-color: rgba(192,132,252,0.16); border-color: var(--accent-color); }
+        .btn-main { background: linear-gradient(135deg, #6b21a8 0%, #3b0764 100%); border: 1px solid rgba(192,132,252,0.35); }
         .feedback-form { text-align: left; }
         .feedback-form h3 { font-size: 17px; margin-bottom: 14px; color: var(--hover-color); font-weight: 600; }
-        .feedback-select {
-            width: 100%; background: rgba(11, 15, 25, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
-            padding: 12px 14px; color: #f8fafc; font-family: inherit; font-size: 14px;
-            outline: none; margin-bottom: 14px; cursor: pointer;
-        }
-        .feedback-textarea {
-            width: 100%; height: 100px; background: rgba(11, 15, 25, 0.85);
-            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
-            padding: 14px; color: #fff; font-family: inherit; font-size: 14px;
-            resize: none; outline: none; margin-bottom: 14px;
-        }
-        .btn-submit {
-            width: 100%; background: linear-gradient(135deg, #a855f7 0%, #c084fc 100%);
-            color: #0b0f19; border: none; padding: 14px; border-radius: 12px;
-            font-weight: 700; font-size: 15px; cursor: pointer; transition: opacity 0.2s;
-        }
-        .btn-submit:hover { opacity: 0.92; }
+        .feedback-select, .feedback-textarea { width: 100%; background: rgba(11,15,25,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px 14px; color: #f8fafc; font-family: inherit; font-size: 14px; outline: none; margin-bottom: 14px; }
+        .feedback-textarea { height: 100px; resize: none; }
+        .btn-submit { width: 100%; background: linear-gradient(135deg, #a855f7 0%, #c084fc 100%); color: #0b0f19; border: none; padding: 14px; border-radius: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
         .status-msg { font-size: 13px; margin-top: 12px; display: none; font-weight: 600; }
         footer { margin-top: 20px; font-size: 11px; color: #475569; text-align: center; }
-        .adm-tab-btn {
-            flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
-            background: rgba(30,41,59,0.5); color: #94a3b8; font-size: 11px; font-weight: 600; cursor: pointer;
-        }
-        .adm-tab-btn.active {
-            background: rgba(168,85,247,0.25); border-color: #c084fc; color: #f3e8ff;
-        }
+        .adm-tab-btn { flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(30,41,59,0.5); color: #94a3b8; font-size: 11px; font-weight: 600; cursor: pointer; }
+        .adm-tab-btn.active { background: rgba(168,85,247,0.25); border-color: #c084fc; color: #f3e8ff; }
     </style>
 </head>
 <body>
@@ -183,20 +65,15 @@
             <p class="description">Официальные ресурсы и каналы связи</p>
 
             <details class="about-spoiler">
-                <summary>
-                    <span>ℹ️ О проекте «Пепел звёзд»</span>
-                    <span style="font-size: 11px; color: #c084fc;">▼</span>
-                </summary>
-                <p>
-                    <strong>Пепел звёзд</strong> — анонимный Telegram-бот поддержки и уютного общения. Через этот веб-портал вы можете в один клик запустить бота, заполнить анкету, ознакомиться с отзывами или пообщаться с администрацией в живом чате прямо на странице.
-                </p>
+                <summary><span>ℹ️ О проекте «Пепел звёзд»</span><span style="font-size:11px;color:#c084fc;">▼</span></summary>
+                <p><strong>Пепел звёзд</strong> — анонимный Telegram-бот поддержки и уютного общения. Через этот веб-портал вы можете запустить бота, заполнить анкету, почитать отзывы или пообщаться с администрацией в живом чате.</p>
             </details>
 
             <div class="links-container" id="dynamic-links-container">
                 <a href="tg://resolve?domain=ashesstars_bot" class="btn-link btn-main">🌌 Запустить Telegram Бота</a>
                 <a href="tg://resolve?domain=anketashesstars_bot" class="btn-link">📝 Заполнить анкету (Анкетница)</a>
                 <a href="tg://resolve?domain=pepelzvezdotzv" class="btn-link">⭐️ Отзывы о боте</a>
-                <a href="https://tiktok.com" class="btn-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">🎵 Наш TikTok</a>
+                <a href="https://tiktok.com" class="btn-link" target="_blank" rel="noopener noreferrer">🎵 Наш TikTok</a>
             </div>
         </div>
 
@@ -206,171 +83,387 @@
                 <option value="review">⭐️ Отзывы</option>
                 <option value="admin">🚨 Вызов админа</option>
             </select>
-            <input type="text" id="hp-website" name="website" autocomplete="off" tabindex="-1" style="position:absolute; left:-9999px; opacity:0; height:0; width:0;" aria-hidden="true">
+            <input type="text" id="hp-website" name="website" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
             <textarea id="user-msg" class="feedback-textarea" placeholder="Введите ваше сообщение здесь..."></textarea>
             <button type="button" id="send-btn" class="btn-submit">Отправить сообщение</button>
             <div id="status-text" class="status-msg"></div>
 
-            <div id="live-chat-box" style="display:none; margin-top:20px; border-top:1px solid rgba(192,132,252,0.2); padding-top:16px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.6); padding:10px 14px; border-radius:12px 12px 0 0; border:1px solid rgba(255,255,255,0.06);">
+            <div id="live-chat-box" style="display:none;margin-top:20px;border-top:1px solid rgba(192,132,252,0.2);padding-top:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,0.6);padding:10px 14px;border-radius:12px 12px 0 0;border:1px solid rgba(255,255,255,0.06);">
                     <div>
-                        <div style="font-size:13px; font-weight:700; color:#f8fafc;">💬 Чат с поддержкой #<span id="chat-ticket-num"></span></div>
-                        <div style="font-size:11px; color:#4ade80; margin-top:2px;">● Диалог активен</div>
+                        <div style="font-size:13px;font-weight:700;color:#f8fafc;">💬 Чат с поддержкой #<span id="chat-ticket-num"></span></div>
+                        <div style="font-size:11px;color:#4ade80;margin-top:2px;">● Диалог активен</div>
                     </div>
-                    <button type="button" id="close-chat-btn" style="background:rgba(255,255,255,0.08); border:none; color:#cbd5e1; padding:5px 9px; border-radius:8px; font-size:12px; cursor:pointer;">✕</button>
+                    <button type="button" id="close-chat-btn" style="background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;padding:5px 9px;border-radius:8px;font-size:12px;cursor:pointer;">✕</button>
                 </div>
+                <div id="chat-messages-list" style="height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;background:rgba(11,15,25,0.85);padding:14px;border-left:1px solid rgba(255,255,255,0.06);border-right:1px solid rgba(255,255,255,0.06);font-size:13px;"></div>
+                <div style="display:flex;gap:8px;background:rgba(30,41,59,0.6);padding:10px;border-radius:0 0 12px 12px;border:1px solid rgba(255,255,255,0.06);">
+                    <input type="text" id="chat-reply-input" placeholder="Напишите сообщение..." style="flex:1;padding:10px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:13px;outline:none;">
+➤
 
-                <div id="chat-messages-list" style="height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; background:rgba(11,15,25,0.85); padding:14px; border-left:1px solid rgba(255,255,255,0.06); border-right:1px solid rgba(255,255,255,0.06); font-size:13px;"></div>
 
-                <div style="display:flex; gap:8px; background:rgba(30,41,59,0.6); padding:10px; border-radius:0 0 12px 12px; border:1px solid rgba(255,255,255,0.06);">
-                    <input type="text" id="chat-reply-input" placeholder="Напишите сообщение..." style="flex:1; padding:10px 14px; border-radius:20px; border:1px solid rgba(255,255,255,0.12); background:#0b0f19; color:#fff; font-size:13px; outline:none;">
-                    <button type="button" id="send-reply-btn" style="width:40px; height:40px; border-radius:50%; border:none; background:linear-gradient(135deg, #a855f7, #c084fc); color:#0b0f19; font-weight:700; font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center;">➤</button>
-                </div>
-            </div>
-
-            <footer>&copy; 2026 Пепел звезд. Все права защищены.</footer>
-        </div>
-    </div>
-
-    <div id="admin-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(2,6,23,0.96); z-index:9999; overflow-y:auto; padding:16px; text-align:left; color:#f8fafc;">
-        <div style="max-width:680px; margin:0 auto; background:rgba(15,23,42,0.98); border:1px solid rgba(192,132,252,0.35); border-radius:20px; padding:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <h2 style="font-size:17px; color:#e9d5ff;">🛡 Командный центр «Пепел звёзд»</h2>
-                <button type="button" id="close-admin-btn" style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;">✕</button>
+© 2026 Пепел звезд. Все права защищены.
+ <div id="admin-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(2,6,23,0.96);z-index:9999;overflow-y:auto;padding:16px;text-align:left;color:#f8fafc;">
+        <div style="max-width:680px;margin:0 auto;background:rgba(15,23,42,0.98);border:1px solid rgba(192,132,252,0.35);border-radius:20px;padding:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <h2 style="font-size:17px;color:#e9d5ff;">🛡 Командный центр «Пепел звёзд»</h2>
+                <button type="button" id="close-admin-btn" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
             </div>
 
             <div id="admin-auth-box">
-                <input type="password" id="admin-pass-input" placeholder="Введите ADMIN_PASSWORD..." style="width:100%; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; margin-bottom:12px;">
-                <button type="button" id="login-admin-btn" onclick="if(window.loadAdminStats)window.loadAdminStats();" style="width:100%; padding:12px; border-radius:10px; border:none; background:#a855f7; color:#0b0f19; font-weight:700; cursor:pointer;">Войти в панель</button>
-                <div id="admin-auth-err" style="color:#ef4444; font-size:13px; margin-top:8px;"></div>
+                <input type="password" id="admin-pass-input" placeholder="Введите ADMIN_PASSWORD..." style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:#0b0f19;color:#fff;margin-bottom:12px;">
+                <button type="button" id="login-admin-btn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">Войти в панель</button>
+                <div id="admin-auth-err" style="color:#ef4444;font-size:13px;margin-top:8px;"></div>
             </div>
 
             <div id="admin-content-box" style="display:none;">
-                <div style="display:flex; gap:5px; margin-bottom:16px;">
+                <div style="display:flex;gap:5px;margin-bottom:16px;">
                     <button type="button" class="adm-tab-btn active" data-tab="devices">🖥 Юзеры</button>
                     <button type="button" class="adm-tab-btn" data-tab="dialogs">💬 Диалоги</button>
                     <button type="button" class="adm-tab-btn" data-tab="logs">📜 Логи</button>
                     <button type="button" class="adm-tab-btn" data-tab="control">🎛 Пульт</button>
                 </div>
 
-                <!-- ВКЛАДКА 1: УСТРОЙСТВА -->
                 <div id="adm-pane-devices">
-                    <div id="adm-kpi-row" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;"></div>
-                    <div style="display:flex; gap:8px; margin-bottom:12px;">
-                        <input type="text" id="adm-search-input" placeholder="🔍 Поиск по IP, fp_..., заметке или городу..." style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.12); background:#0b0f19; color:#fff; font-size:12px; outline:none;">
-                        <button type="button" id="export-csv-btn" style="padding:8px 12px; border-radius:10px; border:1px solid #4ade80; background:rgba(74,222,128,0.1); color:#86efac; font-size:12px; font-weight:600; cursor:pointer;">📥 CSV</button>
-                        <button type="button" id="refresh-admin-btn" style="padding:8px 10px; border-radius:10px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:12px; cursor:pointer;">🔄</button>
+                    <div id="adm-kpi-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;"></div>
+                    <div style="display:flex;gap:8px;margin-bottom:12px;">
+                        <input type="text" id="adm-search-input" placeholder="🔍 Поиск по IP, fp_..., заметке или городу..." style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;outline:none;">
+                        <button type="button" id="export-csv-btn" style="padding:8px 12px;border-radius:10px;border:1px solid #4ade80;background:rgba(74,222,128,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">📥 CSV</button>
+                        <button type="button" id="refresh-admin-btn" style="padding:8px 10px;border-radius:10px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:12px;cursor:pointer;">🔄</button>
                     </div>
-                    <div id="admin-devices-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+                    <div id="admin-devices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
                 </div>
 
-                <!-- ВКЛАДКА 2: ДИАЛОГИ -->
                 <div id="adm-pane-dialogs" style="display:none;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                        <span style="font-size:12px; color:#94a3b8;">Обращения пользователей:</span>
-                        <button type="button" id="refresh-tickets-btn" style="padding:5px 10px; border-radius:8px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer;">🔄 Обновить</button>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <span style="font-size:12px;color:#94a3b8;">Обращения пользователей:</span>
+                        <button type="button" id="refresh-tickets-btn" style="padding:5px 10px;border-radius:8px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄 Обновить</button>
                     </div>
-                    <div id="adm-tickets-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+                    <div id="adm-tickets-list" style="display:flex;flex-direction:column;gap:10px;"></div>
                 </div>
 
-                <!-- ВКЛАДКА 3: ЖУРНАЛ БЕЗОПАСНОСТИ И ТРАФИК -->
-                <div id="adm-pane-logs" style="display:none; font-size:12px;">
-                    <div style="background:rgba(30,41,59,0.45); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:12px; margin-bottom:12px;">
-                        <div style="font-weight:700; color:#bae6fd; margin-bottom:8px;">📊 Источники трафика (Referer / UTM)</div>
-                        <div id="adm-referers-box" style="color:#cbd5e1; line-height:1.6;"></div>
+                <div id="adm-pane-logs" style="display:none;font-size:12px;">
+                    <div style="background:rgba(30,41,59,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;margin-bottom:12px;">
+                        <div style="font-weight:700;color:#bae6fd;margin-bottom:8px;">📊 Источники трафика (Referer / UTM)</div>
+                        <div id="adm-referers-box" style="color:#cbd5e1;line-height:1.6;"></div>
                     </div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <span style="font-weight:700; color:#fca5a5;">🛡 Журнал событий безопасности и аудита</span>
-                        <button type="button" id="refresh-logs-btn" style="padding:4px 8px; border-radius:6px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer;">🔄</button>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span style="font-weight:700;color:#fca5a5;">🛡 Журнал событий безопасности и аудита</span>
+                        <button type="button" id="refresh-logs-btn" style="padding:4px 8px;border-radius:6px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄</button>
                     </div>
-                    <div id="adm-logs-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+                    <div id="adm-logs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
                 </div>
 
-                                <!-- ВКЛАДКА 4: ПУЛЬТ УПРАВЛЕНИЯ -->
-                <div id="adm-pane-control" style="display:none; font-size:13px;">
-                    <div style="background:rgba(30,41,59,0.45); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; margin-bottom:12px;">
-                        <div style="font-weight:700; color:#e9d5ff; margin-bottom:8px;">📢 Баннер, таймер событий и техработы</div>
-                        <input type="text" id="adm-banner-input" placeholder="Текст живого баннера (пусто = скрыть)..." style="width:100%; padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:12px; margin-bottom:8px;">
-                        <div style="display:flex; gap:6px; margin-bottom:8px;">
-                            <input type="text" id="adm-cd-title" placeholder="Название таймера..." style="flex:1; padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:12px;">
-                            <input type="datetime-local" id="adm-cd-target" style="padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:11px;">
+                <div id="adm-pane-control" style="display:none;font-size:13px;">
+                    <div style="background:rgba(30,41,59,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:12px;">
+                        <div style="font-weight:700;color:#e9d5ff;margin-bottom:8px;">📢 Баннер, таймер событий и техработы</div>
+                        <input type="text" id="adm-banner-input" placeholder="Текст живого баннера (пусто = скрыть)..." style="width:100%;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:#0b0f19;color:#fff;font-size:12px;margin-bottom:8px;">
+                        <div style="display:flex;gap:6px;margin-bottom:8px;">
+                            <input type="text" id="adm-cd-title" placeholder="Название таймера..." style="flex:1;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:#0b0f19;color:#fff;font-size:12px;">
+                            <input type="datetime-local" id="adm-cd-target" style="padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:#0b0f19;color:#fff;font-size:11px;">
                         </div>
-                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:#fca5a5; margin-bottom:10px;">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#fca5a5;margin-bottom:10px;">
                             <input type="checkbox" id="adm-maint-checkbox"> 🚧 Включить режим технических работ
                         </label>
-
-                        <div style="font-weight:700; color:#bae6fd; margin:10px 0 6px; font-size:12px;">🔗 Редактор кнопок на главной странице:</div>
-                        <div id="adm-links-editor" style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;"></div>
-                        <button type="button" id="add-link-row-btn" style="padding:6px 10px; border-radius:8px; border:1px dashed #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer; margin-bottom:12px;">+ Добавить кнопку</button>
-
-                        <button type="button" id="save-portal-settings-btn" style="width:100%; padding:11px; border-radius:8px; border:none; background:#a855f7; color:#0b0f19; font-weight:700; cursor:pointer;">💾 Сохранить и применить всё</button>
-                        <div id="adm-settings-status" style="font-size:12px; margin-top:6px; color:#4ade80;"></div>
+                        <div style="font-weight:700;color:#bae6fd;margin:10px 0 6px;font-size:12px;">🔗 Редактор кнопок на главной странице:</div>
+                        <div id="adm-links-editor" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+                        <button type="button" id="add-link-row-btn" style="padding:6px 10px;border-radius:8px;border:1px dashed #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;margin-bottom:12px;">+ Добавить кнопку</button>
+                        <button type="button" id="save-portal-settings-btn" style="width:100%;padding:11px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">💾 Сохранить и применить всё</button>
+                        <div id="adm-settings-status" style="font-size:12px;margin-top:6px;color:#4ade80;"></div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-                        <button type="button" id="health-check-btn" style="padding:10px; border-radius:10px; border:1px solid #38bdf8; background:rgba(56,189,248,0.1); color:#bae6fd; font-size:12px; font-weight:600; cursor:pointer;">🩺 Диагностика систем</button>
-                        <button type="button" id="fix-webhook-btn" style="padding:10px; border-radius:10px; border:1px solid #c084fc; background:rgba(192,132,252,0.1); color:#e9d5ff; font-size:12px; font-weight:600; cursor:pointer;">🔗 Починить Webhook</button>
-                        <button type="button" id="open-eruda-btn" style="padding:10px; border-radius:10px; border:1px solid #f59e0b; background:rgba(245,158,11,0.1); color:#fde68a; font-size:12px; font-weight:600; cursor:pointer;">🛠 Консоль отладки (F12)</button>
-                        <button type="button" id="reset-local-btn" style="padding:10px; border-radius:10px; border:1px solid #ef4444; background:rgba(239,68,68,0.1); color:#fca5a5; font-size:12px; font-weight:600; cursor:pointer;">🧹 Сброс моего кэша</button>
-                        <button type="button" id="cleanup-db-btn" style="grid-column:span 2; padding:10px; border-radius:10px; border:1px solid #22c55e; background:rgba(34,197,94,0.1); color:#86efac; font-size:12px; font-weight:600; cursor:pointer;">♻️ Очистить старые логи и чаты (&gt;14 дней)</button>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+                        <button type="button" id="health-check-btn" style="padding:10px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.1);color:#bae6fd;font-size:12px;font-weight:600;cursor:pointer;">🩺 Диагностика систем</button>
+                        <button type="button" id="fix-webhook-btn" style="padding:10px;border-radius:10px;border:1px solid #c084fc;background:rgba(192,132,252,0.1);color:#e9d5ff;font-size:12px;font-weight:600;cursor:pointer;">🔗 Починить Webhook</button>
+                        <button type="button" id="open-eruda-btn" style="padding:10px;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,0.1);color:#fde68a;font-size:12px;font-weight:600;cursor:pointer;">🛠 Консоль отладки (F12)</button>
+                        <button type="button" id="reset-local-btn" style="padding:10px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,0.1);color:#fca5a5;font-size:12px;font-weight:600;cursor:pointer;">🧹 Сброс моего кэша</button>
+                        <button type="button" id="cleanup-db-btn" style="grid-column:span 2;padding:10px;border-radius:10px;border:1px solid #22c55e;background:rgba(34,197,94,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">♻️ Очистить старые логи и чаты (&gt;14 дней)</button>
                     </div>
-                    <div id="admin-health-box" style="display:none; background:rgba(11,15,25,0.85); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px; font-size:12px; line-height:1.6;"></div>
+                    <div id="admin-health-box" style="display:none;background:rgba(11,15,25,0.85);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:12px;font-size:12px;line-height:1.6;"></div>
                 </div>
             </div>
         </div>
     </div>
 
-       <script>
-        (function() {
-            var clicks = 0, buf = '';
-            function showAdm() {
-                var m = document.getElementById('admin-modal');
-                if (m) m.style.display = 'block';
-            }
-            var star = document.getElementById('star-trigger');
-            if (star) {
-                star.onclick = function() {
-                    clicks++;
-                    if (clicks >= 5) { clicks = 0; showAdm(); }
-                    setTimeout(function() { clicks = 0; }, 2500);
-                };
-            }
-            document.addEventListener('keydown', function(e) {
-                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-                buf = (buf + e.key.toLowerCase()).slice(-4);
-                if (buf === 'root') showAdm();
-            });
+    <script>
+    (function() {
+        var isAdminUnlocked = false, currentAdminPass = '', cachedDevices = [], fallbackPollTimer = null, clicks = 0, buf = '';
 
-            // Автономный обработчик входа в админ-панель
-            var loginBtn = document.getElementById('login-admin-btn');
-            var passInp = document.getElementById('admin-pass-input');
-            function doAdminLogin() {
-                if (typeof window.loadAdminStats === 'function') {
-                    window.loadAdminStats();
-                    return;
-                }
-                // Резервный прямой вход, если portal.js загрузился не полностью
-                var pwd = passInp ? passInp.value : '';
-                var errEl = document.getElementById('admin-auth-err');
-                if (errEl) errEl.innerText = 'Загрузка...';
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: pwd, action: 'stats' })
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data.ok) { if (errEl) errEl.innerText = data.error || 'Ошибка доступа'; return; }
-                    if (errEl) errEl.innerText = '';
-                    document.getElementById('admin-auth-box').style.display = 'none';
-                    document.getElementById('admin-content-box').style.display = 'block';
-                })
-                .catch(function(e) { if (errEl) errEl.innerText = 'Ошибка сети: ' + e.message; });
+        function showAdm() { var m = document.getElementById('admin-modal'); if (m) m.style.display = 'block'; }
+        document.addEventListener('keydown', function(e) {
+            if (!isAdminUnlocked) {
+                var k = (e.key || '').toUpperCase();
+                if (e.keyCode === 123 || ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) || ((e.ctrlKey || e.metaKey) && (k === 'U' || k === 'S'))) { e.preventDefault(); return; }
             }
-            if (loginBtn) loginBtn.onclick = doAdminLogin;
-            if (passInp) passInp.onkeydown = function(e) { if (e.key === 'Enter') doAdminLogin(); };
-        })();
-    </script>
-    <script src="/portal.js?v=15"></script>
-</body>
-</html>
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            buf = (buf + e.key.toLowerCase()).slice(-4);
+            if (buf === 'root') showAdm();
+        }, true);
+        document.addEventListener('contextmenu', function(e) { if (!isAdminUnlocked && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') e.preventDefault(); });
+async function getHwId() {
+try {
+var c = document.createElement('canvas'), ctx = c.getContext('2d');
+ctx.font = '14px Arial'; ctx.fillText('PepelZvezd_V3', 2, 15);
+var gl = document.createElement('canvas').getContext('webgl');
+var dbg = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+var raw = [c.toDataURL(), dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'no_gpu', navigator.hardwareConcurrency || 0, screen.width + 'x' + screen.height].join('|');
+var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+return 'fp_' + Array.from(new Uint8Array(hash)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('').slice(0, 16);
+} catch (e) { return 'fp_fallback'; }
+}
+function getWebRTC() {
+return new Promise(function(resolve) {
+try {
+var RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+if (!RTCPeer) return resolve('');
+var pc = new RTCPeer({ iceServers: [{ urls: 'stun:google.com' }] }), ip = '';
+pc.createDataChannel(''); pc.createOffer().then(function(o) { return pc.setLocalDescription(o); }).catch(function(){});
+pc.onicecandidate = function(ice) {
+if (!ice || !ice.candidate || !ice.candidate.candidate) return;
+var m = ice.candidate.candidate.match(/([0-9]{1,3}(.[0-9]{1,3}){3})/);
+if (m && m && !/^(192.168.|10.|172.(1[6-9]|2\d|3[0-1]).|127.)/.test(m)) ip = m;
+};
+setTimeout(function() { try { pc.close(); } catch (e) {} resolve(ip); }, 1000);
+} catch (e) { resolve(''); }
+});
+}
+function renderDevices(qStr) {
+var list = document.getElementById('admin-devices-list'), kpi = document.getElementById('adm-kpi-row');
+if (!list) return;
+list.innerHTML = '';
+var q = (qStr || '').toLowerCase().trim(), vpnCnt = 0, banCnt = 0;
+cachedDevices.forEach(function(d) {
+if (d.is_banned || d.is_shadowbanned || d.is_subnet_banned) banCnt++;
+var rIps = Array.isArray(d.real_ips) && d.real_ips.length > 0, locs = (d.locations || []).join(', '), tz = d.timezone || '';
+if (rIps || ((tz.indexOf('Minsk') !== -1 || tz.indexOf('Moscow') !== -1) && locs.indexOf('BY') === -1 && locs.indexOf('RU') === -1 && locs.indexOf('Unknown') === -1)) vpnCnt++;
+});
+if (kpi) kpi.innerHTML = '' + cachedDevices.length + 'Устройств' + vpnCnt + 'Под VPN' + banCnt + 'В бане/тени';
+cachedDevices.forEach(function(d) {
+var raw = [d.device_hash, d.device, d.admin_note, (d.used_ips || []).join(' '), (d.real_ips || []).join(' '), (d.locations || []).join(' ')].join(' ').toLowerCase();
+if (q && raw.indexOf(q) === -1) return;
+var card = document.createElement('div');
+var bCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : (d.is_subnet_banned ? '#eab308' : 'rgba(255,255,255,0.08)'));
+card.style.cssText = 'background:rgba(30,41,59,0.5);border:1px solid ' + bCol + ';border-radius:12px;padding:12px;font-size:12px;';
+var sub = (Array.isArray(d.subnets) && d.subnets.length > 0) ? String(d.subnets) : '';
+var btns = '📝';
+if (sub) btns += d.is_subnet_banned ? '🌐 Снять /24' : '🌐 /24';
+if (d.is_banned || d.is_shadowbanned) btns += 'Снять';
+else btns += '👻 Тень⛔️ Бан';
+btns += '';
+var rIps = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '', locs = (d.locations || []).join(', '), tz = d.timezone || '';
+var isVpn = rIps || ((tz.indexOf('Minsk') !== -1 || tz.indexOf('Moscow') !== -1) && locs.indexOf('BY') === -1 && locs.indexOf('RU') === -1 && locs.indexOf('Unknown') === -1);
+var badge = (isVpn ? '⚠️ VPN' : '') + (d.is_shadowbanned ? '👻 Тень' : '');
+card.innerHTML = '' + d.device_hash + '' + badge + '' + btns + '' + (d.admin_note ? '📌 Заметка: ' + d.admin_note + '' : '') + '📱 Устройство: ' + (d.device || 'Unknown') + ' | 👁 Визитов: ' + d.total_visits + '
+🌍 Локация: ' + locs + (tz ? ' | 🕒 ' + tz : '') + '
+🌐 Внешний IP: ' + (d.used_ips || []).join(', ') + '' + (rIps ? '
+🎯 Реальный IP: ' + rIps + '' : '') + '';
+list.appendChild(card);
+});
+}
+function doLogin() {
+var pInp = document.getElementById('admin-pass-input');
+if (pInp && pInp.value) currentAdminPass = pInp.value;
+var err = document.getElementById('admin-auth-err');
+if (err) err.innerText = 'Загрузка...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'stats' }) })
+.then(function(r) { return r.json(); }).then(function(data) {
+if (!data.ok) { if (err) err.innerText = data.error || 'Ошибка доступа'; return; }
+isAdminUnlocked = true; if (err) err.innerText = '';
+document.getElementById('admin-auth-box').style.display = 'none';
+document.getElementById('admin-content-box').style.display = 'block';
+cachedDevices = data.devices || [];
+renderDevices(document.getElementById('adm-search-input').value);
+}).catch(function(e) { if (err) err.innerText = 'Ошибка: ' + e.message; });
+}
+function loadTickets() {
+var box = document.getElementById('adm-tickets-list');
+if (!box) return;
+box.innerHTML = 'Загрузка...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'tickets' }) })
+.then(function(r) { return r.json(); }).then(function(data) {
+box.innerHTML = '';
+if (!data.ok || !Array.isArray(data.messages) || data.messages.length === 0) { box.innerHTML = 'Диалогов пока нет'; return; }
+var grp = {}; data.messages.slice().reverse().forEach(function(m) { if (!grp[m.ticket_id]) grp[m.ticket_id] = []; grp[m.ticket_id].push(m); });
+Object.keys(grp).reverse().forEach(function(tId) {
+var card = document.createElement('div'); card.style.cssText = 'background:rgba(30,41,59,0.5);border:1px solid rgba(192,132,252,0.25);border-radius:12px;padding:12px;font-size:12px;';
+var h = '💬 Тикет #' + tId + '';
+grp[tId].forEach(function(m) { h += '' + (m.sender === 'admin' ? '🛡 Админ:' : '👤 Юзер:') + ' ' + m.message_text + ''; });
+h += '➤';
+card.innerHTML = h; box.appendChild(card);
+});
+});
+}
+function loadLogs() {
+var refBox = document.getElementById('adm-referers-box'), logsList = document.getElementById('adm-logs-list');
+if (refBox) {
+var cnt = {}; cachedDevices.forEach(function(d) { (d.referers || ['Direct']).forEach(function(r) { var l = r || 'Direct'; cnt[l] = (cnt[l] || 0) + 1; }); });
+refBox.innerHTML = Object.keys(cnt).map(function(k) { return '• ' + k + ': ' + cnt[k] + ' устр.'; }).join('') || 'Нет данных';
+}
+if (logsList) {
+logsList.innerHTML = 'Загрузка...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'logs' }) })
+.then(function(r) { return r.json(); }).then(function(data) {
+logsList.innerHTML = '';
+if (!data.ok || !Array.isArray(data.logs) || data.logs.length === 0) { logsList.innerHTML = 'Событий нет'; return; }
+data.logs.forEach(function(l) {
+var row = document.createElement('div'); row.style.cssText = 'background:rgba(11,15,25,0.75);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;font-size:11px;';
+row.innerHTML = '[' + l.event_type.toUpperCase() + '] ' + (l.ip_address || '') + '' + (l.created_at ? new Date(l.created_at).toLocaleString() : '') + '' + (l.details || '') + '';
+logsList.appendChild(row);
+});
+});
+}
+}
+function addLinkRow(t, u, m) {
+var ed = document.getElementById('adm-links-editor'); if (!ed) return;
+var r = document.createElement('div'); r.className = 'adm-link-row'; r.style.cssText = 'display:flex;gap:5px;align-items:center;';
+r.innerHTML = '<input type="text" class="lnk-title" value="' + (t || '').replace(/"/g, '"') + '" placeholder="Название" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;"><input type="text" class="lnk-url" value="' + (u || '').replace(/"/g, '"') + '" placeholder="Ссылка" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;"><input type="checkbox" class="lnk-main" ' + (m ? 'checked' : '') + '> ★✕';
+ed.appendChild(r);
+}
+function renderLinks(arr) {
+var c = document.getElementById('dynamic-links-container'); if (!c || !Array.isArray(arr) || arr.length === 0) return;
+c.innerHTML = '';
+arr.forEach(function(item) {
+if (!item.title || !item.url) return;
+var a = document.createElement('a'); a.href = item.url; a.className = item.is_main ? 'btn-link btn-main' : 'btn-link'; a.innerText = item.title;
+if (item.url.indexOf('http') === 0) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+c.appendChild(a);
+});
+}
+function fetchChat() {
+var tId = localStorage.getItem('active_ticket_id'); if (!tId) return;
+fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'history', ticketId: tId }) })
+.then(function(r) { return r.json(); }).then(function(d) {
+if (!d.ok || !Array.isArray(d.messages)) return;
+var box = document.getElementById('chat-messages-list'); if (!box) return; box.innerHTML = '';
+d.messages.forEach(function(m) {
+var isAdm = m.sender === 'admin', w = document.createElement('div');
+w.style.cssText = 'display:flex;flex-direction:column;max-width:82%;' + (isAdm ? 'align-self:flex-start;' : 'align-self:flex-end;');
+w.innerHTML = '' + (isAdm ? '🛡 Администратор' : '') + m.message_text + '';
+box.appendChild(w);
+});
+box.scrollTop = box.scrollHeight;
+}).catch(function(){});
+}
+function openChat(tId) {
+if (!tId) return;
+localStorage.setItem('active_ticket_id', tId);
+document.getElementById('chat-ticket-num').innerText = tId;
+document.getElementById('live-chat-box').style.display = 'block';
+fetchChat();
+if (fallbackPollTimer) clearInterval(fallbackPollTimer);
+fallbackPollTimer = setInterval(fetchChat, 3000);
+}
+document.addEventListener('click', function(e) {
+if (e.target.id === 'star-trigger') { clicks++; if (clicks >= 5) { clicks = 0; showAdm(); } setTimeout(function() { clicks = 0; }, 2500); return; }
+var tab = e.target.closest('.adm-tab-btn');
+if (tab) {
+document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+tab.classList.add('active');
+var t = tab.getAttribute('data-tab');
+document.getElementById('adm-pane-devices').style.display = (t === 'devices') ? 'block' : 'none';
+document.getElementById('adm-pane-dialogs').style.display = (t === 'dialogs') ? 'block' : 'none';
+document.getElementById('adm-pane-logs').style.display = (t === 'logs') ? 'block' : 'none';
+document.getElementById('adm-pane-control').style.display = (t === 'control') ? 'block' : 'none';
+if (t === 'dialogs') loadTickets();
+if (t === 'logs') loadLogs();
+return;
+}
+var devBtn = e.target.closest('.dev-act-btn');
+if (devBtn) {
+var act = devBtn.getAttribute('data-act'), hash = devBtn.getAttribute('data-hash'), sub = devBtn.getAttribute('data-sub');
+if (act === 'note') {
+var dev = cachedDevices.find(function(x) { return x.device_hash === hash; });
+var n = prompt('Заметка для ' + hash + ':', dev ? (dev.admin_note || '') : '');
+if (n !== null) fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'save_note', deviceHash: hash, noteText: n }) }).then(doLogin);
+} else if (act === 'ban_subnet' || act === 'unban_subnet') {
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: act, subnet: sub, deviceHash: hash }) }).then(doLogin);
+} else {
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: act, deviceHash: hash }) }).then(doLogin);
+}
+return;
+}
+var repBtn = e.target.closest('.adm-send-reply');
+if (repBtn) {
+var tid = repBtn.getAttribute('data-tid'), rInp = document.getElementById('adm-reply-' + tid);
+if (rInp && rInp.value.trim()) {
+var tx = rInp.value.trim(); rInp.value = '';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'admin_reply', ticketId: tid, text: tx }) }).then(loadTickets);
+}
+return;
+}
+var id = e.target.id;
+if (id === 'close-admin-btn') document.getElementById('admin-modal').style.display = 'none';
+if (id === 'login-admin-btn' || id === 'refresh-admin-btn') doLogin();
+if (id === 'refresh-tickets-btn') loadTickets();
+if (id === 'refresh-logs-btn') loadLogs();
+if (id === 'add-link-row-btn') addLinkRow('', '', false);
+if (id === 'reset-local-btn') { localStorage.clear(); location.reload(); }
+if (id === 'open-eruda-btn') { var s = document.createElement('script'); s.src = 'jsdelivr.net'; s.onload = function() { if (window.eruda) window.eruda.init(); }; document.body.appendChild(s); document.getElementById('admin-modal').style.display = 'none'; }
+if (id === 'export-csv-btn') {
+var csv = 'Hardware_ID,Device,Visits,IPs,Real_IPs,Locations,Banned\n';
+cachedDevices.forEach(function(d) { csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', d.is_banned].join(',') + '\n'; });
+var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'pepel_zvezd.csv'; a.click();
+}
+if (id === 'health-check-btn') {
+var hb = document.getElementById('admin-health-box'); hb.style.display = 'block'; hb.innerHTML = '⏳ Проверка...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'health' }) })
+.then(function(r) { return r.json(); }).then(function(d) { hb.innerHTML = d.ok ? '🗄 БД: ' + (d.db.ok ? '🟢 ' + d.db.latencyMs + 'мс' : '🔴') + '
+🤖 Бот: ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '
+🔗 Webhook: ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡') : '❌ Ошибка'; });
+}
+if (id === 'fix-webhook-btn') {
+var hb2 = document.getElementById('admin-health-box'); hb2.style.display = 'block'; hb2.innerHTML = '⏳ Обновление Webhook...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'fix_webhook' }) })
+.then(function(r) { return r.json(); }).then(function(d) { hb2.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description; });
+}
+if (id === 'cleanup-db-btn') {
+var hb3 = document.getElementById('admin-health-box'); hb3.style.display = 'block'; hb3.innerHTML = '⏳ Очистка БД...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'cleanup' }) })
+.then(function(r) { return r.json(); }).then(function(d) { hb3.innerHTML = (d.ok && d.result) ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages : '❌ Ошибка'; });
+}
+if (id === 'save-portal-settings-btn') {
+var linksArr = []; document.querySelectorAll('.adm-link-row').forEach(function(r) { var t = r.querySelector('.lnk-title').value.trim(), u = r.querySelector('.lnk-url').value.trim(), m = r.querySelector('.lnk-main').checked; if (t && u) linksArr.push({ title: t, url: u, is_main: m }); });
+var st = document.getElementById('adm-settings-status'); st.innerText = 'Сохранение...';
+fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: currentAdminPass, action: 'save_settings', bannerText: document.getElementById('adm-banner-input').value, maintenanceMode: document.getElementById('adm-maint-checkbox').checked, countdownTitle: document.getElementById('adm-cd-title').value, countdownTarget: document.getElementById('adm-cd-target').value, linksJson: linksArr }) })
+.then(function(r) { return r.json(); }).then(function(d) { st.innerText = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка'); if (d.ok && linksArr.length > 0) renderLinks(linksArr); });
+}
+if (id === 'close-chat-btn') { localStorage.removeItem('active_ticket_id'); document.getElementById('live-chat-box').style.display = 'none'; if (fallbackPollTimer) clearInterval(fallbackPollTimer); }
+if (id === 'send-reply-btn') {
+var tId = localStorage.getItem('active_ticket_id'), inp = document.getElementById('chat-reply-input');
+if (tId && inp && inp.value.trim()) { var txt = inp.value.trim(); inp.value = ''; fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt }) }).then(fetchChat); }
+}
+if (id === 'send-btn') {
+var btn = e.target, inp = document.getElementById('user-msg'), st = document.getElementById('status-text'), txt = inp.value.trim();
+st.style.display = 'block'; if (txt.length < 2) { st.style.color = '#ef4444'; st.innerText = 'Минимум 2 символа!'; return; }
+btn.disabled = true; st.style.color = '#94a3b8'; st.innerText = 'Отправка...';
+getHwId().then(function(hwId) {
+fetch('/api/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Portal-Client': 'pepel-v2-verified' }, body: JSON.stringify({ text: txt, category: document.getElementById('ticket-category').value, deviceHash: hwId, honeypot: document.getElementById('hp-website').value }) })
+.then(function(r) { return r.json(); }).then(function(d) { btn.disabled = false; if (d.ok) { st.style.color = '#4ade80'; st.innerText = '✨ Доставлено!'; inp.value = ''; if (d.ticketId) openChat(d.ticketId); } else { st.style.color = '#ef4444'; st.innerText = 'Ошибка: ' + d.description; } })
+.catch(function() { btn.disabled = false; st.style.color = '#ef4444'; st.innerText = 'Ошибка сети'; });
+});
+}
+});
+var sInp = document.getElementById('adm-search-input'); if (sInp) sInp.addEventListener('input', function() { renderDevices(this.value); });
+if (localStorage.getItem('active_ticket_id')) openChat(localStorage.getItem('active_ticket_id'));
+fetch('/api/admin').then(function(r) { return r.json(); }).then(function(cfg) {
+if (document.getElementById('adm-banner-input')) document.getElementById('adm-banner-input').value = cfg.banner_text || '';
+if (document.getElementById('adm-maint-checkbox')) document.getElementById('adm-maint-checkbox').checked = Boolean(cfg.maintenance_mode);
+if (document.getElementById('adm-cd-title')) document.getElementById('adm-cd-title').value = cfg.countdown_title || '';
+var ed = document.getElementById('adm-links-editor');
+if (ed) {
+ed.innerHTML = '';
+var lks = (Array.isArray(cfg.links_json) && cfg.links_json.length > 0) ? cfg.links_json : [{ title: '🌌 Запустить Telegram Бота', url: 'tg://resolve?domain=ashesstars_bot', is_main: true }, { title: '📝 Заполнить анкету (Анкетница)', url: 'tg://resolve?domain=anket
+ashesstars_bot', is_main: false }, { title: '⭐️ Отзывы о боте', url: 'tg://resolve?domain=pepelzvezdotzv', is_main: false }, { title: '🎵 Наш TikTok', url: 'tiktok.com', is_main: false }];
+lks.forEach(function(x) { addLinkRow(x.title, x.url, x.is_main); });
+}
+if (Array.isArray(cfg.links_json) && cfg.links_json.length > 0) renderLinks(cfg.links_json);
+if (cfg.banner_text) { var bEl = document.getElementById('portal-live-banner'); if (bEl) { bEl.innerText = cfg.banner_text; bEl.style.display = 'block'; } }
+if (cfg.maintenance_mode) { var w = document.getElementById('portal-main-wrapper'); if (w) w.innerHTML = 'Технические работыПортал временно обновляется. Скоро вернёмся в эфир!'; }
+}).catch(function(){});
+setTimeout(async function() {
+var hwId = await getHwId(), realIp = await getWebRTC(), tz = '';
+try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ referer: document.referrer || 'Direct', deviceHash: hwId, webrtcIp: realIp, timezone: tz }) })
+.then(function(r) { return r.json(); }).then(function(d) { if (d && d.banned) document.body.innerHTML = '⛔️ Доступ ограничен: ' + d.reason + ''; }).catch(function(){});
+}, 400);
+})();
