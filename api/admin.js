@@ -1,10 +1,11 @@
 import https from 'https';
 
 const errorRateMap = new Map();
+const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10 });
 
 function httpsRequest(options, payloadStr = null) {
     return new Promise((resolve, reject) => {
-        const req = https.request(options, (res) => {
+        const req = https.request({ ...options, agent: keepAliveAgent }, (res) => {
             let data = '';
             res.on('data', (chunk) => { data += chunk; });
             res.on('end', () => {
@@ -30,15 +31,39 @@ function escapeHTML(str) {
 export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json');
 
-    if (req.method !== 'POST') {
-        return res.status(405).json({ ok: false, error: 'Method not allowed' });
-    }
-
     const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_KEY = process.env.SUPABASE_KEY;
     const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN;
+    const TG_CHAT_ID = process.env.TG_CHAT_ID;
     const OWNER_TG_ID = process.env.OWNER_TG_ID;
+
+    // 1. Публичный GET-запрос для получения статуса баннера и техработ на главной странице
+    if (req.method === 'GET') {
+        if (!SUPABASE_URL || !SUPABASE_KEY) return res.status(200).json({ banner_text: '', maintenance_mode: false });
+        try {
+            const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
+            const setRes = await httpsRequest({
+                hostname: new URL(baseOrigin).hostname,
+                port: 443,
+                path: '/rest/v1/portal_settings?id=eq.1&select=banner_text,maintenance_mode',
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': SUPABASE_KEY.trim() }
+            });
+            const row = (Array.isArray(setRes.data) && setRes.data.length > 0) ? setRes.data.shift() : {};
+            return res.status(200).json({
+                banner_text: row.banner_text || '',
+                maintenance_mode: Boolean(row.maintenance_mode)
+            });
+        } catch (e) {
+            return res.status(200).json({ banner_text: '', maintenance_mode: false });
+        }
+    }
+
+    if (req.method !== 'POST') {
+        return res.status(405).json({ ok: false, error: 'Method not allowed' });
+    }
 
     let body = req.body;
     if (typeof body === 'string') {
@@ -46,9 +71,9 @@ export default async function handler(req, res) {
     }
     body = body || {};
 
-    const { password, action, deviceHash, reason, errorMsg, errorSource } = body;
+    const { password, action, deviceHash, reason, errorMsg, errorSource, ticketId, text, bannerText, maintenanceMode } = body;
 
-    // --- 1. ПЕРЕХВАТЧИК КЛИЕНТСКИХ ОШИБОК (№5: Global Error Boundary -> Telegram) ---
+    // 2. Перехватчик клиентских ошибок JS -> Telegram
     if (action === 'client_error') {
         const rawIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
         const ip = String(rawIp).split(',').shift().trim();
@@ -58,7 +83,6 @@ export default async function handler(req, res) {
         else { rec.count += 1; }
         errorRateMap.set(ip, rec);
 
-        // Антиспам: не более 3 отчетов об ошибках в минуту с одного IP
         if (rec.count <= 3 && TG_BOT_TOKEN && OWNER_TG_ID && errorMsg) {
             const ua = req.headers['user-agent'] || 'Unknown';
             const alertText =
@@ -80,56 +104,43 @@ export default async function handler(req, res) {
                 path: `/bot${TG_BOT_TOKEN.trim()}/sendMessage`,
                 method: 'POST',
                 family: 4,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Content-Length': Buffer.byteLength(postData)
-                }
+                headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(postData) }
             }, postData).catch(() => {});
         }
         return res.status(200).json({ ok: true });
     }
 
-    // --- ПРОВЕРКА ПАРОЛЯ ДЛЯ ВСЕХ АДМИНСКИХ КОМАНД ---
-    if (!ADMIN_PASSWORD) {
-        return res.status(500).json({ ok: false, error: 'В Vercel не задана переменная ADMIN_PASSWORD' });
-    }
-    if (!password || String(password).trim() !== String(ADMIN_PASSWORD).trim()) {
+    if (!ADMIN_PASSWORD || !password || String(password).trim() !== String(ADMIN_PASSWORD).trim()) {
         return res.status(401).json({ ok: false, error: 'Неверный пароль администратора' });
     }
 
+    const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
+    const hostname = new URL(baseOrigin).hostname;
+    const apiKey = SUPABASE_KEY.trim();
+
     try {
-        // --- 2. SYSTEM HEALTH-CHECK (№2: Диагностика БД, Бота и Webhook) ---
+        // 3. Диагностика систем (System Health-Check)
         if (action === 'health') {
             const report = {
                 ok: true,
-                env: {
-                    supabase: Boolean(SUPABASE_URL && SUPABASE_KEY),
-                    telegram: Boolean(TG_BOT_TOKEN),
-                    ownerId: Boolean(OWNER_TG_ID)
-                },
                 db: { ok: false, latencyMs: 0, error: '' },
                 bot: { ok: false, username: '', error: '' },
                 webhook: { ok: false, url: '', pending: 0, lastError: '' }
             };
 
-            // Проверка 1: Пинг и доступ к Supabase PostgreSQL
-            if (SUPABASE_URL && SUPABASE_KEY) {
-                const t0 = Date.now();
-                const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
-                const dbRes = await httpsRequest({
-                    hostname: new URL(baseOrigin).hostname,
-                    port: 443,
-                    path: '/rest/v1/visitors?select=id&limit=1',
-                    method: 'GET',
-                    family: 4,
-                    headers: { 'apikey': SUPABASE_KEY.trim() }
-                });
-                report.db.latencyMs = Date.now() - t0;
-                report.db.ok = dbRes.status >= 200 && dbRes.status < 300;
-                if (!report.db.ok) report.db.error = 'HTTP ' + dbRes.status;
-            }
+            const t0 = Date.now();
+            const dbRes = await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: '/rest/v1/visitors?select=id&limit=1',
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': apiKey }
+            });
+            report.db.latencyMs = Date.now() - t0;
+            report.db.ok = dbRes.status >= 200 && dbRes.status < 300;
+            if (!report.db.ok) report.db.error = 'HTTP ' + dbRes.status;
 
-            // Проверка 2: Валидность токена бота (getMe) и статус Webhook (getWebhookInfo)
             if (TG_BOT_TOKEN) {
                 const token = TG_BOT_TOKEN.trim();
                 const [meRes, whRes] = await Promise.all([
@@ -151,35 +162,137 @@ export default async function handler(req, res) {
                     report.webhook.lastError = whRes.data.result.last_error_message || '';
                 }
             }
-
             return res.status(200).json(report);
         }
 
-        if (!SUPABASE_URL || !SUPABASE_KEY) {
-            return res.status(500).json({ ok: false, error: 'В Vercel не заданы ключи SUPABASE' });
+        // 4. Перепривязка Telegram Webhook в 1 клик
+        if (action === 'fix_webhook' && TG_BOT_TOKEN) {
+            const host = req.headers.host || 'pepel-zvezd-v2.vercel.app';
+            const webhookUrl = `https://${host}/api/tg-webhook`;
+            const setRes = await httpsRequest({
+                hostname: 'api.telegram.org',
+                port: 443,
+                path: `/bot${TG_BOT_TOKEN.trim()}/setWebhook?url=${encodeURIComponent(webhookUrl)}&drop_pending_updates=true`,
+                method: 'GET',
+                family: 4
+            });
+            return res.status(200).json({ ok: Boolean(setRes.data && setRes.data.ok), description: setRes.data.description || '' });
         }
-
-        const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
-        const hostname = new URL(baseOrigin).hostname;
-        const apiKey = SUPABASE_KEY.trim();
-
-        // --- 3. СПИСОК УСТРОЙСТВ И КЛАСТЕРОВ ---
-        if (action === 'stats') {
-            const analyticsRes = await httpsRequest({
+        // 5. Сохранение настроек портала (Живой баннер и Режим техработ через Upsert)
+        if (action === 'save_settings') {
+            const payload = JSON.stringify({
+                id: 1,
+                banner_text: String(bannerText || '').trim().slice(0, 250),
+                maintenance_mode: Boolean(maintenanceMode),
+                updated_at: new Date().toISOString()
+            });
+            const saveRes = await httpsRequest({
                 hostname: hostname,
                 port: 443,
-                path: '/rest/v1/visitors_analytics?limit=30',
+                path: '/rest/v1/portal_settings?on_conflict=id',
+                method: 'POST',
+                family: 4,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': apiKey,
+                    'Prefer': 'resolution=merge-duplicates,return=minimal',
+                    'Content-Length': Buffer.byteLength(payload)
+                }
+            }, payload);
+
+            if (saveRes.status >= 400) {
+                return res.status(200).json({ ok: false, error: 'Supabase ' + saveRes.status + ': ' + saveRes.raw });
+            }
+            return res.status(200).json({ ok: true });
+        }
+
+        // 6. Получение списка всех диалогов для ответа прямо из админки
+        if (action === 'tickets') {
+            const msgRes = await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: '/rest/v1/ticket_messages?order=created_at.desc&limit=100',
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': apiKey }
+            });
+            return res.status(200).json({
+                ok: true,
+                messages: Array.isArray(msgRes.data) ? msgRes.data : []
+            });
+        }
+
+        // 7. Ответ администратора пользователю прямо из админ-панели сайта
+        if (action === 'admin_reply' && ticketId && text) {
+            const cleanTicketId = String(ticketId).trim();
+            const cleanText = String(text).trim().slice(0, 1000);
+
+            const findRes = await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(cleanTicketId)}&select=thread_id&limit=1`,
                 method: 'GET',
                 family: 4,
                 headers: { 'apikey': apiKey }
             });
 
-            if (analyticsRes.status >= 400) {
-                return res.status(200).json({
-                    ok: false,
-                    error: 'Ошибка Supabase (' + analyticsRes.status + '): ' + analyticsRes.raw
-                });
+            if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
+                return res.status(404).json({ ok: false, error: 'Тикет не найден' });
             }
+
+            const threadId = findRes.data.shift().thread_id;
+
+            const dbPayload = JSON.stringify({
+                ticket_id: cleanTicketId,
+                thread_id: threadId,
+                sender: 'admin',
+                message_text: cleanText
+            });
+
+            await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: '/rest/v1/ticket_messages',
+                method: 'POST',
+                family: 4,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': apiKey,
+                    'Prefer': 'return=minimal',
+                    'Content-Length': Buffer.byteLength(dbPayload)
+                }
+            }, dbPayload);
+
+            if (TG_BOT_TOKEN && TG_CHAT_ID) {
+                const tgPayload = JSON.stringify({
+                    chat_id: TG_CHAT_ID.trim(),
+                    message_thread_id: threadId,
+                    text: `🛡 <b>Ответ из Web-Админки:</b>\n\n${escapeHTML(cleanText)}`,
+                    parse_mode: 'HTML'
+                });
+                await httpsRequest({
+                    hostname: 'api.telegram.org',
+                    port: 443,
+                    path: `/bot${TG_BOT_TOKEN.trim()}/sendMessage`,
+                    method: 'POST',
+                    family: 4,
+                    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(tgPayload) }
+                }, tgPayload).catch(() => {});
+            }
+
+            return res.status(200).json({ ok: true });
+        }
+
+        // 8. Статистика устройств и кластеров
+        if (action === 'stats') {
+            const analyticsRes = await httpsRequest({
+                hostname: hostname,
+                port: 443,
+                path: '/rest/v1/visitors_analytics?limit=50',
+                method: 'GET',
+                family: 4,
+                headers: { 'apikey': apiKey }
+            });
 
             return res.status(200).json({
                 ok: true,
@@ -187,27 +300,26 @@ export default async function handler(req, res) {
             });
         }
 
-        // --- 4. БАН / РАЗБАН УСТРОЙСТВА ---
+        // 9. Бан / Разбан устройства
         if (action === 'ban' && deviceHash) {
             const payload = JSON.stringify({
                 device_hash: String(deviceHash).trim(),
-                reason: reason || 'Заблокирован через панель управления'
+                reason: reason || 'Заблокирован через панель управления',
+                expires_at: null
             });
-
             await httpsRequest({
                 hostname: hostname,
                 port: 443,
-                path: '/rest/v1/banned_devices',
+                path: '/rest/v1/banned_devices?on_conflict=device_hash',
                 method: 'POST',
                 family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
-                    'Prefer': 'resolution=ignore-duplicates',
+                    'Prefer': 'resolution=merge-duplicates',
                     'Content-Length': Buffer.byteLength(payload)
                 }
             }, payload);
-
             return res.status(200).json({ ok: true });
         }
 
@@ -220,7 +332,6 @@ export default async function handler(req, res) {
                 family: 4,
                 headers: { 'apikey': apiKey }
             });
-
             return res.status(200).json({ ok: true });
         }
 
