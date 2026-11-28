@@ -24,6 +24,16 @@
             padding: 20px;
             overflow-x: hidden;
             position: relative;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        input, textarea, #chat-messages-list {
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+            user-select: text;
         }
         .space-bg {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -59,6 +69,15 @@
             color: #f3e8ff;
             text-align: center;
             box-shadow: 0 8px 25px rgba(168, 85, 247, 0.2);
+            backdrop-filter: blur(8px);
+        }
+        .countdown-box {
+            display: none;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 16px;
+            padding: 14px;
+            text-align: center;
             backdrop-filter: blur(8px);
         }
         .panel-card {
@@ -141,8 +160,8 @@
         .status-msg { font-size: 13px; margin-top: 12px; display: none; font-weight: 600; }
         footer { margin-top: 20px; font-size: 11px; color: #475569; text-align: center; }
         .adm-tab-btn {
-            flex: 1; padding: 8px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
-            background: rgba(30,41,59,0.5); color: #94a3b8; font-size: 12px; font-weight: 600; cursor: pointer;
+            flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(30,41,59,0.5); color: #94a3b8; font-size: 11px; font-weight: 600; cursor: pointer;
         }
         .adm-tab-btn.active {
             background: rgba(168,85,247,0.25); border-color: #c084fc; color: #f3e8ff;
@@ -155,6 +174,7 @@
 
     <div class="main-wrapper" id="portal-main-wrapper">
         <div id="portal-live-banner" class="live-banner"></div>
+        <div id="portal-countdown-box" class="countdown-box"></div>
 
         <div class="panel-card">
             <div class="star-glow-effect"></div>
@@ -172,7 +192,7 @@
                 </p>
             </details>
 
-            <div class="links-container">
+            <div class="links-container" id="dynamic-links-container">
                 <a href="tg://resolve?domain=ashesstars_bot" class="btn-link btn-main">🌌 Запустить Telegram Бота</a>
                 <a href="tg://resolve?domain=anketashesstars_bot" class="btn-link">📝 Заполнить анкету (Анкетница)</a>
                 <a href="tg://resolve?domain=pepelzvezdotzv" class="btn-link">⭐️ Отзывы о боте</a>
@@ -226,57 +246,81 @@
             </div>
 
             <div id="admin-content-box" style="display:none;">
-                <div style="display:flex; gap:6px; margin-bottom:16px;">
-                    <button type="button" class="adm-tab-btn active" data-tab="devices">🖥 Устройства</button>
+                <div style="display:flex; gap:5px; margin-bottom:16px;">
+                    <button type="button" class="adm-tab-btn active" data-tab="devices">🖥 Юзеры</button>
                     <button type="button" class="adm-tab-btn" data-tab="dialogs">💬 Диалоги</button>
+                    <button type="button" class="adm-tab-btn" data-tab="logs">📜 Логи</button>
                     <button type="button" class="adm-tab-btn" data-tab="control">🎛 Пульт</button>
                 </div>
 
-                <!-- ВКЛАДКА 1: УСТРОЙСТВА И КЛАСТЕРЫ -->
+                <!-- ВКЛАДКА 1: УСТРОЙСТВА, ТЕНЕВОЙ БАН И ЗАМЕТКИ -->
                 <div id="adm-pane-devices">
                     <div id="adm-kpi-row" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;"></div>
                     <div style="display:flex; gap:8px; margin-bottom:12px;">
-                        <input type="text" id="adm-search-input" placeholder="🔍 Поиск по IP, fp_... или городу..." style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.12); background:#0b0f19; color:#fff; font-size:12px; outline:none;">
+                        <input type="text" id="adm-search-input" placeholder="🔍 Поиск по IP, fp_..., заметке или городу..." style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.12); background:#0b0f19; color:#fff; font-size:12px; outline:none;">
                         <button type="button" id="export-csv-btn" style="padding:8px 12px; border-radius:10px; border:1px solid #4ade80; background:rgba(74,222,128,0.1); color:#86efac; font-size:12px; font-weight:600; cursor:pointer;">📥 CSV</button>
                         <button type="button" id="refresh-admin-btn" style="padding:8px 10px; border-radius:10px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:12px; cursor:pointer;">🔄</button>
                     </div>
                     <div id="admin-devices-list" style="display:flex; flex-direction:column; gap:10px;"></div>
                 </div>
 
-                <!-- ВКЛАДКА 2: ЖИВЫЕ ДИАЛОГИ -->
+                <!-- ВКЛАДКА 2: ДИАЛОГИ И БЫСТРЫЕ ШАБЛОНЫ -->
                 <div id="adm-pane-dialogs" style="display:none;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <span style="font-size:12px; color:#94a3b8;">Обращения пользователей:</span>
-                        <button type="button" id="refresh-tickets-btn" style="padding:5px 10px; border-radius:8px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer;">🔄 Обновить список</button>
+                        <button type="button" id="refresh-tickets-btn" style="padding:5px 10px; border-radius:8px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer;">🔄 Обновить</button>
                     </div>
                     <div id="adm-tickets-list" style="display:flex; flex-direction:column; gap:10px;"></div>
                 </div>
 
-                <!-- ВКЛАДКА 3: ПУЛЬТ УПРАВЛЕНИЯ И ДИАГНОСТИКА -->
+                <!-- ВКЛАДКА 3: ЖУРНАЛ БЕЗОПАСНОСТИ И АНАЛИТИКА ИСТОЧНИКОВ -->
+                <div id="adm-pane-logs" style="display:none; font-size:12px;">
+                    <div style="background:rgba(30,41,59,0.45); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:12px; margin-bottom:12px;">
+                        <div style="font-weight:700; color:#bae6fd; margin-bottom:8px;">📊 Источники трафика (Referer / UTM)</div>
+                        <div id="adm-referers-box" style="color:#cbd5e1; line-height:1.6;"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-weight:700; color:#fca5a5;">🛡 Журнал событий безопасности и аудита</span>
+                        <button type="button" id="refresh-logs-btn" style="padding:4px 8px; border-radius:6px; border:1px solid #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer;">🔄</button>
+                    </div>
+                    <div id="adm-logs-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+                </div>
+
+                <!-- ВКЛАДКА 4: ПУЛЬТ УПРАВЛЕНИЯ (РЕДАКТОР КНОПОК, ТАЙМЕР, БАННЕР) -->
+                <div id="adm-pane-control" style="display:none; font-size:13px;">
+                <!-- ВКЛАДКА 4: ПУЛЬТ УПРАВЛЕНИЯ (РЕДАКТОР КНОПОК, ТАЙМЕР, БАННЕР) -->
                 <div id="adm-pane-control" style="display:none; font-size:13px;">
                     <div style="background:rgba(30,41,59,0.45); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; margin-bottom:12px;">
-                        <div style="font-weight:700; color:#e9d5ff; margin-bottom:8px;">📢 Живой баннер на главной странице</div>
-                        <input type="text" id="adm-banner-input" placeholder="Текст объявления (пусто = скрыть баннер)..." style="width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:12px; margin-bottom:10px;">
-                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:#fca5a5; margin-bottom:12px;">
-                            <input type="checkbox" id="adm-maint-checkbox"> 🚧 Включить режим технических работ для посетителей
+                        <div style="font-weight:700; color:#e9d5ff; margin-bottom:8px;">📢 Баннер, таймер событий и техработы</div>
+                        <input type="text" id="adm-banner-input" placeholder="Текст живого баннера (пусто = скрыть)..." style="width:100%; padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:12px; margin-bottom:8px;">
+                        <div style="display:flex; gap:6px; margin-bottom:8px;">
+                            <input type="text" id="adm-cd-title" placeholder="Название таймера (напр. Обновление)..." style="flex:1; padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:12px;">
+                            <input type="datetime-local" id="adm-cd-target" style="padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:#0b0f19; color:#fff; font-size:11px;">
+                        </div>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:#fca5a5; margin-bottom:10px;">
+                            <input type="checkbox" id="adm-maint-checkbox"> 🚧 Включить режим технических работ
                         </label>
-                        <button type="button" id="save-portal-settings-btn" style="width:100%; padding:10px; border-radius:8px; border:none; background:#a855f7; color:#0b0f19; font-weight:700; cursor:pointer;">💾 Применить настройки портала</button>
+
+                        <div style="font-weight:700; color:#bae6fd; margin:10px 0 6px; font-size:12px;">🔗 Редактор кнопок на главной странице:</div>
+                        <div id="adm-links-editor" style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;"></div>
+                        <button type="button" id="add-link-row-btn" style="padding:6px 10px; border-radius:8px; border:1px dashed #c084fc; background:transparent; color:#e9d5ff; font-size:11px; cursor:pointer; margin-bottom:12px;">+ Добавить кнопку</button>
+
+                        <button type="button" id="save-portal-settings-btn" style="width:100%; padding:11px; border-radius:8px; border:none; background:#a855f7; color:#0b0f19; font-weight:700; cursor:pointer;">💾 Сохранить и применить всё</button>
                         <div id="adm-settings-status" style="font-size:12px; margin-top:6px; color:#4ade80;"></div>
                     </div>
 
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-    <button type="button" id="health-check-btn" style="padding:10px; border-radius:10px; border:1px solid #38bdf8; background:rgba(56,189,248,0.1); color:#bae6fd; font-size:12px; font-weight:600; cursor:pointer;">🩺 Диагностика систем</button>
-    <button type="button" id="fix-webhook-btn" style="padding:10px; border-radius:10px; border:1px solid #c084fc; background:rgba(192,132,252,0.1); color:#e9d5ff; font-size:12px; font-weight:600; cursor:pointer;">🔗 Починить Webhook</button>
-    <button type="button" id="open-eruda-btn" style="padding:10px; border-radius:10px; border:1px solid #f59e0b; background:rgba(245,158,11,0.1); color:#fde68a; font-size:12px; font-weight:600; cursor:pointer;">🛠 Консоль отладки (F12)</button>
-    <button type="button" id="reset-local-btn" style="padding:10px; border-radius:10px; border:1px solid #ef4444; background:rgba(239,68,68,0.1); color:#fca5a5; font-size:12px; font-weight:600; cursor:pointer;">🧹 Сброс моего кэша</button>
-</div>
-<div id="admin-health-box" style="display:none; background:rgba(11,15,25,0.85); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px; font-size:12px; line-height:1.6;"></div>
+                        <button type="button" id="health-check-btn" style="padding:10px; border-radius:10px; border:1px solid #38bdf8; background:rgba(56,189,248,0.1); color:#bae6fd; font-size:12px; font-weight:600; cursor:pointer;">🩺 Диагностика систем</button>
+                        <button type="button" id="fix-webhook-btn" style="padding:10px; border-radius:10px; border:1px solid #c084fc; background:rgba(192,132,252,0.1); color:#e9d5ff; font-size:12px; font-weight:600; cursor:pointer;">🔗 Починить Webhook</button>
+                        <button type="button" id="open-eruda-btn" style="padding:10px; border-radius:10px; border:1px solid #f59e0b; background:rgba(245,158,11,0.1); color:#fde68a; font-size:12px; font-weight:600; cursor:pointer;">🛠 Консоль отладки (F12)</button>
+                        <button type="button" id="reset-local-btn" style="padding:10px; border-radius:10px; border:1px solid #ef4444; background:rgba(239,68,68,0.1); color:#fca5a5; font-size:12px; font-weight:600; cursor:pointer;">🧹 Сброс моего кэша</button>
+                    </div>
+                    <div id="admin-health-box" style="display:none; background:rgba(11,15,25,0.85); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px; font-size:12px; line-height:1.6;"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <script src="/portal.js?v=6"></script>
+    <script src="/portal.js?v=8"></script>
 </body>
 </html>
