@@ -9,9 +9,9 @@ function httpsRequest(options, payloadStr = null) {
             res.on('data', (chunk) => { data += chunk; });
             res.on('end', () => {
                 try {
-                    resolve({ status: res.statusCode, data: data ? JSON.parse(data) : {} });
+                    resolve({ status: res.statusCode, raw: data, data: data ? JSON.parse(data) : {} });
                 } catch (e) {
-                    resolve({ status: res.statusCode, data: {} });
+                    resolve({ status: res.statusCode, raw: data, data: {} });
                 }
             });
         });
@@ -47,13 +47,13 @@ export default async function handler(req, res) {
     const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
     const update = req.body || {};
-    const msg = update.message;
+    const msg = update.message || update.edited_message;
 
     if (!msg || !msg.text || !msg.message_thread_id || (msg.from && msg.from.is_bot)) {
         return res.status(200).json({ ok: true });
     }
 
-    if (TG_CHAT_ID && String(msg.chat.id) !== String(TG_CHAT_ID).trim()) {
+    if (TG_CHAT_ID && String(msg.chat.id).trim() !== String(TG_CHAT_ID).trim()) {
         return res.status(200).json({ ok: true });
     }
 
@@ -67,7 +67,6 @@ export default async function handler(req, res) {
     const lowerText = rawText.toLowerCase();
 
     try {
-        // Универсальный запрос всех доступных колонок по ID ветки
         const findRes = await httpsRequest({
             hostname: hostname,
             port: 443,
@@ -77,9 +76,9 @@ export default async function handler(req, res) {
             headers: { 'apikey': apiKey }
         });
 
-        const ticketInfo = (Array.isArray(findRes.data) && findRes.data.length > 0) ? findRes.data.shift() : null;
+        const ticketInfo = (Array.isArray(findRes.data) && findRes.data.length > 0) ? findRes.data[0] : null;
 
-        // --- КОМАНДА 1: /delete_chat или /delete chat ---
+        // 1. /delete_chat или /delete chat
         if (lowerText.startsWith('/delete_chat') || lowerText.startsWith('/delete chat')) {
             if (ticketInfo && ticketInfo.ticket_id) {
                 await httpsRequest({
@@ -109,11 +108,10 @@ export default async function handler(req, res) {
                     message_thread_id: threadId
                 });
             }
-
             return res.status(200).json({ ok: true });
         }
 
-        // --- КОМАНДА 2: /ban [причина] ---
+        // 2. /ban [причина]
         if (lowerText.startsWith('/ban')) {
             if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', {
@@ -155,7 +153,8 @@ export default async function handler(req, res) {
             await tgCall(token, 'closeForumTopic', { chat_id: chatId, message_thread_id: threadId });
             return res.status(200).json({ ok: true });
         }
-        // --- КОМАНДА 3: /mute [минуты] [причина] ---
+
+        // 3. /mute [минуты] [причина]
         if (lowerText.startsWith('/mute')) {
             if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', {
@@ -166,14 +165,14 @@ export default async function handler(req, res) {
                 return res.status(200).json({ ok: true });
             }
 
-            const args = rawText.slice(5).trim().split(/\s+/);
+            const args = rawText.slice(5).trim().split(/\s+/).filter(Boolean);
             let minutes = 30;
             let reason = 'Временное ограничение доступа (Мут)';
 
-            if (args.length > 0 && /^\d+$/.test(args)) {
+            if (args.length > 0 && /^\d+$/.test(args[0])) {
                 minutes = Math.min(Math.max(parseInt(args.shift(), 10), 1), 43200);
                 if (args.length > 0) reason = args.join(' ');
-            } else if (args.length > 0 && args !== '') {
+            } else if (args.length > 0) {
                 reason = args.join(' ');
             }
 
@@ -208,12 +207,11 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
-        // Игнорируем любые другие неизвестные команды со слэшем
         if (rawText.startsWith('/')) {
             return res.status(200).json({ ok: true });
         }
 
-        // --- ОБЫЧНЫЙ ОТВЕТ АДМИНА В ДИАЛОГ НА САЙТЕ ---
+        // 4. Обычный ответ админа в диалог на сайте
         if (ticketInfo && ticketInfo.ticket_id) {
             const payload = JSON.stringify({
                 ticket_id: ticketInfo.ticket_id,
