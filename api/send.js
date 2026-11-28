@@ -47,7 +47,7 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
     try {
         const baseOrigin = new URL(supabaseUrl.trim()).origin;
         const cleanHash = String(deviceHash).trim();
-        const path = `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at`;
+        const path = `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at,is_shadow`;
         const res = await httpsRequest({
             hostname: new URL(baseOrigin).hostname,
             port: 443,
@@ -61,6 +61,12 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
             if (first.expires_at && new Date(first.expires_at) <= new Date()) {
                 return null;
             }
+            return { reason: first.reason || 'Доступ ограничен', isShadow: Boolean(first.is_shadow) };
+        }
+    } catch (e) {}
+    return null;
+}
+
             return first.reason || 'Доступ ограничен';
         }
     } catch (e) {}
@@ -147,7 +153,15 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
     }
 
-    const banReason = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
+       const banInfo = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
+    if (banInfo) {
+        if (banInfo.isShadow) {
+            // Имитируем успешную отправку для тролля (тихий сброс без тревоги админов)
+            return res.status(200).json({ ok: true, ticketId: String(Math.floor(1000000 + Math.random() * 9000000)) });
+        }
+        return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banInfo.reason})` });
+    }
+
     if (banReason) {
         return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banReason})` });
     }
