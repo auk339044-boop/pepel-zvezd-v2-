@@ -320,20 +320,57 @@
         </div>
     </div>
 
-    <script>
+       <script>
         (function() {
             var clicks = 0, buf = '';
-            function showAdm() { var m = document.getElementById('admin-modal'); if (m) m.style.display = 'block'; }
+            function showAdm() {
+                var m = document.getElementById('admin-modal');
+                if (m) m.style.display = 'block';
+            }
             var star = document.getElementById('star-trigger');
-            if (star) star.onclick = function() { clicks++; if (clicks >= 5) { clicks = 0; showAdm(); } setTimeout(function() { clicks = 0; }, 2500); };
+            if (star) {
+                star.onclick = function() {
+                    clicks++;
+                    if (clicks >= 5) { clicks = 0; showAdm(); }
+                    setTimeout(function() { clicks = 0; }, 2500);
+                };
+            }
             document.addEventListener('keydown', function(e) {
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
                 buf = (buf + e.key.toLowerCase()).slice(-4);
                 if (buf === 'root') showAdm();
             });
+
+            // Автономный обработчик входа в админ-панель
+            var loginBtn = document.getElementById('login-admin-btn');
+            var passInp = document.getElementById('admin-pass-input');
+            function doAdminLogin() {
+                if (typeof window.loadAdminStats === 'function') {
+                    window.loadAdminStats();
+                    return;
+                }
+                // Резервный прямой вход, если portal.js загрузился не полностью
+                var pwd = passInp ? passInp.value : '';
+                var errEl = document.getElementById('admin-auth-err');
+                if (errEl) errEl.innerText = 'Загрузка...';
+                fetch('/api/admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pwd, action: 'stats' })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data.ok) { if (errEl) errEl.innerText = data.error || 'Ошибка доступа'; return; }
+                    if (errEl) errEl.innerText = '';
+                    document.getElementById('admin-auth-box').style.display = 'none';
+                    document.getElementById('admin-content-box').style.display = 'block';
+                })
+                .catch(function(e) { if (errEl) errEl.innerText = 'Ошибка сети: ' + e.message; });
+            }
+            if (loginBtn) loginBtn.onclick = doAdminLogin;
+            if (passInp) passInp.onkeydown = function(e) { if (e.key === 'Enter') doAdminLogin(); };
         })();
     </script>
-    <script src="/portal.js?v=12"></script>
+    <script src="/portal.js?v=15"></script>
 </body>
 </html>
-
