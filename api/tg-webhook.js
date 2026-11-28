@@ -67,10 +67,11 @@ export default async function handler(req, res) {
     const lowerText = rawText.toLowerCase();
 
     try {
+        // Универсальный запрос всех доступных колонок по ID ветки
         const findRes = await httpsRequest({
             hostname: hostname,
             port: 443,
-            path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&select=ticket_id,device_hash&order=id.asc&limit=1`,
+            path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
             method: 'GET',
             family: 4,
             headers: { 'apikey': apiKey }
@@ -207,6 +208,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
+        // Игнорируем любые другие неизвестные команды со слэшем
         if (rawText.startsWith('/')) {
             return res.status(200).json({ ok: true });
         }
