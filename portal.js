@@ -123,7 +123,6 @@ function appendChatBubble(sender, text, timeStr) {
     box.appendChild(wrapper);
     box.scrollTop = box.scrollHeight;
 }
-
 var fallbackPollTimer = null;
 function fetchChatHistory() {
     var tId = localStorage.getItem('active_ticket_id');
@@ -234,71 +233,73 @@ function loadAdminStats() {
         list.innerHTML = '';
         (data.devices || []).forEach(function(d) {
             var card = document.createElement('div');
-card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + (d.is_banned ? '#ef4444' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:12px; font-size:12px;';
-var btnHtml = d.is_banned
-? 'Разбанить'
-: '⛔️ Бан';
-var realIpsList = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '';
-var locsStr = (d.locations || []).join(', ');
-var tzStr = d.timezone || '';
-var isVpnSuspect = (tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) &&
-(locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1);
-var vpnBadge = (realIpsList || isVpnSuspect)
-? '⚠️ VPN / Прокси'
-: '';
-card.innerHTML =
-'' +
-'' + d.device_hash + '' + vpnBadge + '' +
-btnHtml +
-'' +
-'' +
-'📱 Устройство: ' + (d.device || 'Unknown') + ' | 👁 Визитов: ' + d.total_visits + '
-' +
-'🌍 Локация (по IP): ' + locsStr + (tzStr ? ' | 🕒 Время ОС: ' + tzStr : '') + '
-' +
-'🌐 Внешний IP (VPN/Сеть): ' + (d.used_ips || []).join(', ') + '' +
-(realIpsList ? '
-🎯 Реальный IP (WebRTC Leak): ' + realIpsList + '' : '') +
-'';
-list.appendChild(card);
-});
-})
-.catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
+            card.style.cssText = 'background:rgba(30,41,59,0.5); border:1px solid ' + (d.is_banned ? '#ef4444' : 'rgba(255,255,255,0.08)') + '; border-radius:12px; padding:12px; font-size:12px;';
+            var btnHtml = d.is_banned
+                ? '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'unban\')" style="background:#22c55e;color:#020617;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">Разбанить</button>'
+                : '<button type="button" onclick="toggleBan(\'' + d.device_hash + '\', \'ban\')" style="background:#ef4444;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:700;cursor:pointer;">⛔️ Бан</button>';
+
+            var realIpsList = (Array.isArray(d.real_ips) && d.real_ips.length > 0) ? d.real_ips.join(', ') : '';
+            var locsStr = (d.locations || []).join(', ');
+            var tzStr = d.timezone || '';
+            var isVpnSuspect = (tzStr.indexOf('Minsk') !== -1 || tzStr.indexOf('Moscow') !== -1) &&
+                               (locsStr.indexOf('BY') === -1 && locsStr.indexOf('RU') === -1 && locsStr.indexOf('Unknown') === -1);
+
+            var vpnBadge = (realIpsList || isVpnSuspect)
+                ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 6px;border-radius:6px;font-size:10px;margin-left:6px;">⚠️ VPN / Прокси</span>'
+                : '';
+
+            card.innerHTML =
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                    '<div><strong>' + d.device_hash + '</strong>' + vpnBadge + '</div>' +
+                    btnHtml +
+                '</div>' +
+                '<div style="color:#94a3b8;line-height:1.55;">' +
+                    '📱 <b>Устройство:</b> ' + (d.device || 'Unknown') + ' | 👁 <b>Визитов:</b> ' + d.total_visits + '<br>' +
+                    '🌍 <b>Локация (по IP):</b> ' + locsStr + (tzStr ? ' | 🕒 <b>Время ОС:</b> ' + tzStr : '') + '<br>' +
+                    '🌐 <b>Внешний IP (VPN/Сеть):</b> <span style="font-family:monospace;color:#e2e8f0;">' + (d.used_ips || []).join(', ') + '</span>' +
+                    (realIpsList ? '<br>🎯 <b>Реальный IP (WebRTC Leak):</b> <span style="font-family:monospace;color:#4ade80;font-weight:700;">' + realIpsList + '</span>' : '') +
+                '</div>';
+            list.appendChild(card);
+        });
+    })
+    .catch(function(e) { errEl.innerText = 'Ошибка: ' + e.message; });
 }
+
 function runSystemHealthCheck() {
-var hBox = document.getElementById('admin-health-box');
-if (!hBox) return;
-hBox.style.display = 'block';
-hBox.innerHTML = '⏳ Проверка узлов инфраструктуры...';
-fetch('/api/admin', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ password: currentAdminPass, action: 'health' })
-})
-.then(function(r) { return r.json(); })
-.then(function(d) {
-if (!d.ok) { hBox.innerHTML = 'Ошибка: ' + (d.error || '') + ''; return; }
-var dbStatus = d.db.ok ? '🟢 OK (' + d.db.latencyMs + ' мс)' : '🔴 Ошибка (' + d.db.error + ')';
-var botStatus = d.bot.ok ? '🟢 Активен (' + d.bot.username + ')' : '🔴 ' + d.bot.error + '';
-var whStatus = d.webhook.ok ? '🟢 Подключен (очередь: ' + d.webhook.pending + ')' : '🟡 Не задан';
-hBox.innerHTML =
-'📊 Отчёт о состоянии систем:' +
-'🗄 PostgreSQL (Supabase): ' + dbStatus + '
-' +
-'🤖 Telegram Bot API: ' + botStatus + '
-' +
-'🔗 Telegram Webhook: ' + whStatus +
-(d.webhook.lastError ? '
-⚠️ Последняя ошибка ТГ: ' + d.webhook.lastError + '' : '');
-})
-.catch(function() { hBox.innerHTML = '🔴 Сбой соединения с сервером'; });
+    var hBox = document.getElementById('admin-health-box');
+    if (!hBox) return;
+    hBox.style.display = 'block';
+    hBox.innerHTML = '<span style="color:#94a3b8;">⏳ Проверка узлов инфраструктуры...</span>';
+
+    fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentAdminPass, action: 'health' })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (!d.ok) { hBox.innerHTML = '<span style="color:#ef4444;">Ошибка: ' + (d.error || '') + '</span>'; return; }
+        var dbStatus = d.db.ok ? '<span style="color:#4ade80;">🟢 OK (' + d.db.latencyMs + ' мс)</span>' : '<span style="color:#ef4444;">🔴 Ошибка (' + d.db.error + ')</span>';
+        var botStatus = d.bot.ok ? '<span style="color:#4ade80;">🟢 Активен (' + d.bot.username + ')</span>' : '<span style="color:#ef4444;">🔴 ' + d.bot.error + '</span>';
+        var whStatus = d.webhook.ok ? '<span style="color:#4ade80;">🟢 Подключен (очередь: ' + d.webhook.pending + ')</span>' : '<span style="color:#f59e0b;">🟡 Не задан</span>';
+
+        hBox.innerHTML =
+            '<div style="font-weight:700; color:#bae6fd; margin-bottom:6px;">📊 Отчёт о состоянии систем:</div>' +
+            '🗄 <b>PostgreSQL (Supabase):</b> ' + dbStatus + '<br>' +
+            '🤖 <b>Telegram Bot API:</b> ' + botStatus + '<br>' +
+            '🔗 <b>Telegram Webhook:</b> ' + whStatus +
+            (d.webhook.lastError ? '<br><span style="color:#f87171;">⚠️ Последняя ошибка ТГ: ' + d.webhook.lastError + '</span>' : '');
+    })
+    .catch(function() { hBox.innerHTML = '<span style="color:#ef4444;">🔴 Сбой соединения с сервером</span>'; });
 }
+
 var closeChatBtn = document.getElementById('close-chat-btn');
 if (closeChatBtn) closeChatBtn.addEventListener('click', closeLiveChat);
 var sendReplyBtn = document.getElementById('send-reply-btn');
 if (sendReplyBtn) sendReplyBtn.addEventListener('click', sendChatReply);
 var chatInp = document.getElementById('chat-reply-input');
 if (chatInp) chatInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendChatReply(); });
+
 var closeAdminBtn = document.getElementById('close-admin-btn');
 if (closeAdminBtn) closeAdminBtn.addEventListener('click', function() { document.getElementById('admin-modal').style.display = 'none'; });
 var healthBtn = document.getElementById('health-check-btn');
@@ -307,19 +308,20 @@ var loginAdminBtn = document.getElementById('login-admin-btn');
 if (loginAdminBtn) loginAdminBtn.addEventListener('click', loadAdminStats);
 var refreshAdminBtn = document.getElementById('refresh-admin-btn');
 if (refreshAdminBtn) refreshAdminBtn.addEventListener('click', loadAdminStats);
+
 var sendBtn = document.getElementById('send-btn');
 if (sendBtn) {
-sendBtn.addEventListener('click', async function() {
-var btn = this;
-var input = document.getElementById('user-msg');
-var cat = document.getElementById('ticket-category').value;
-var status = document.getElementById('status-text');
-var text = input.value.trim();
-status.style.display = 'block';
-if (text.length < 2) { status.style.color = '#ef4444'; status.innerText = 'Минимум 2 символа!'; return; }
-btn.disabled = true;
-status.style.color = '#94a3b8';
-status.innerText = 'Отправка...';
+    sendBtn.addEventListener('click', async function() {
+        var btn = this;
+        var input = document.getElementById('user-msg');
+        var cat = document.getElementById('ticket-category').value;
+        var status = document.getElementById('status-text');
+        var text = input.value.trim();
+        status.style.display = 'block';
+        if (text.length < 2) { status.style.color = '#ef4444'; status.innerText = 'Минимум 2 символа!'; return; }
+        btn.disabled = true;
+        status.style.color = '#94a3b8';
+        status.innerText = 'Отправка...';
 var hwId = await getHardwareFingerprint();
 var hpEl = document.getElementById('hp-website');
 var hpVal = hpEl ? hpEl.value : '';
