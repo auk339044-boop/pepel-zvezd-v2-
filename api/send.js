@@ -4,12 +4,13 @@ const rateLimitMap = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 2;
 const MIN_INTERVAL_MS = 20 * 1000;
+const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10 });
 
 let lastMessageText = '';
 
 function httpsRequest(options, payloadStr = null) {
     return new Promise((resolve, reject) => {
-        const req = https.request(options, (res) => {
+        const req = https.request({ ...options, agent: keepAliveAgent }, (res) => {
             let data = '';
             res.on('data', (chunk) => { data += chunk; });
             res.on('end', () => {
@@ -46,7 +47,7 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
     try {
         const baseOrigin = new URL(supabaseUrl.trim()).origin;
         const cleanHash = String(deviceHash).trim();
-        const path = `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason`;
+        const path = `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at`;
         const res = await httpsRequest({
             hostname: new URL(baseOrigin).hostname,
             port: 443,
@@ -57,6 +58,9 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
         });
         if (Array.isArray(res.data) && res.data.length > 0) {
             const first = res.data.shift();
+            if (first.expires_at && new Date(first.expires_at) <= new Date()) {
+                return null;
+            }
             return first.reason || 'Доступ ограничен';
         }
     } catch (e) {}
@@ -69,7 +73,8 @@ async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason
         const baseOrigin = new URL(supabaseUrl.trim()).origin;
         const payload = JSON.stringify({
             device_hash: String(deviceHash).trim(),
-            reason: reason
+            reason: reason,
+            expires_at: null
         });
         await httpsRequest({
             hostname: new URL(baseOrigin).hostname,
@@ -92,7 +97,6 @@ function escapeHTML(str) {
         '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
     }[tag]));
 }
-
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ ok: false, description: 'Method not allowed' });
@@ -192,7 +196,8 @@ export default async function handler(req, res) {
                     ticket_id: String(ticketId),
                     thread_id: threadId,
                     sender: 'user',
-                    message_text: cleanText.slice(0, 1000)
+                    message_text: cleanText.slice(0, 1000),
+                    device_hash: deviceHash || null
                 });
                 await httpsRequest({
                     hostname: new URL(baseOrigin).hostname,
