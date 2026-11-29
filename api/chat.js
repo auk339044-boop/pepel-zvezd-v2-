@@ -10,7 +10,6 @@ export default async function handler(req, res) {
 
     const { action, ticketId, text } = req.body || {};
 
-    // Если запрос не на получение истории и не на ответ — отклоняем
     if (!ticketId) return res.status(400).json({ ok: false, error: 'Не указан номер тикета' });
     if (!SUPABASE_URL || !SUPABASE_KEY) return res.status(500).json({ ok: false, error: 'Ошибка конфигурации' });
 
@@ -29,13 +28,17 @@ export default async function handler(req, res) {
                 headers: { 'apikey': apiKey }
             });
             
+            if (histRes.status >= 300) {
+                console.error('Ошибка чтения из БД:', histRes.data);
+            }
+
             return res.status(200).json({ 
                 ok: true, 
                 messages: Array.isArray(histRes.data) ? histRes.data : [] 
             });
         }
 
-        // 2. Отправка сообщения от пользователя (когда он пишет в чат на сайте)
+        // 2. Отправка сообщения от пользователя с сайта
         if (action === 'reply' && text && text.trim().length > 0) {
             const findRes = await httpsRequest({
                 hostname, port: 443,
@@ -51,31 +54,32 @@ export default async function handler(req, res) {
             const threadId = findRes.data[0].thread_id;
             const cleanText = text.trim().slice(0, 1000);
 
-            // Сохраняем ответ пользователя в БД
             const dbPayload = JSON.stringify({
                 ticket_id: cleanTicketId, 
-                thread_id: threadId, 
+                thread_id: Number(threadId), // Приводим к числу
                 sender: 'user', 
                 message_text: cleanText
             });
             
-            await httpsRequest({
+            const saveRes = await httpsRequest({
                 hostname, port: 443,
                 path: '/rest/v1/ticket_messages',
                 method: 'POST', family: 4,
                 headers: {
-                    'Content-Type': 'application/json',
-                    'apikey': apiKey,
-                    'Prefer': 'return=minimal',
-                    'Content-Length': Buffer.byteLength(dbPayload)
+                    'Content-Type': 'application/json', 'apikey': apiKey,
+                    'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(dbPayload)
                 }
             }, dbPayload);
 
-            // Пересылаем в Telegram
+            if (saveRes.status >= 300) {
+                console.error('Ошибка записи в БД (юзер):', saveRes.data);
+                return res.status(500).json({ ok: false, error: 'Ошибка БД' });
+            }
+
             if (TG_BOT_TOKEN && TG_CHAT_ID && threadId) {
                 const tgPayload = JSON.stringify({
                     chat_id: TG_CHAT_ID.trim(),
-                    message_thread_id: threadId,
+                    message_thread_id: Number(threadId),
                     text: `💬 <b>Ответ пользователя:</b>\n\n${escapeHTML(cleanText)}`,
                     parse_mode: 'HTML'
                 });
@@ -92,6 +96,7 @@ export default async function handler(req, res) {
 
         return res.status(400).json({ ok: false, error: 'Неверный запрос' });
     } catch (err) {
+        console.error('Chat API Error:', err);
         return res.status(500).json({ ok: false, error: err.message });
     }
 }
