@@ -958,5 +958,149 @@ body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
         }).catch(function(){});
     }, 400);
     </script>
+        <script>
+    document.addEventListener('click', function(e) {
+        // 1. Переключение вкладок (Юзеры / Диалоги / Логи / Пульт)
+        var tab = e.target.closest('.adm-tab-btn');
+        if (tab) {
+            document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+            tab.classList.add('active');
+            var t = tab.getAttribute('data-tab');
+            document.getElementById('adm-pane-devices').style.display = (t === 'devices') ? 'block' : 'none';
+            document.getElementById('adm-pane-dialogs').style.display = (t === 'dialogs') ? 'block' : 'none';
+            document.getElementById('adm-pane-logs').style.display = (t === 'logs') ? 'block' : 'none';
+            document.getElementById('adm-pane-control').style.display = (t === 'control') ? 'block' : 'none';
+            if (t === 'dialogs' && window.loadTickets) window.loadTickets();
+            if (t === 'logs' && window.loadLogs) window.loadLogs();
+            return;
+        }
+
+        // 2. Кнопки в карточке юзера (Заметка, Подсеть /24, Тень, Бан, Снять)
+        var devBtn = e.target.closest('.dev-act-btn');
+        if (devBtn) {
+            var act = devBtn.getAttribute('data-act');
+            var hash = devBtn.getAttribute('data-hash');
+            var sub = devBtn.getAttribute('data-sub');
+            if (act === 'note') {
+                var dev = (window.cachedDevices || []).find(function(x) { return x.device_hash === hash; });
+                var n = prompt('Заметка для ' + hash + ':', dev ? (dev.admin_note || '') : '');
+                if (n !== null) {
+                    fetch('/api/admin', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: window.currentAdminPass, action: 'save_note', deviceHash: hash, noteText: n })
+                    }).then(window.doLogin);
+                }
+            } else if (act === 'ban_subnet' || act === 'unban_subnet') {
+                fetch('/api/admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: window.currentAdminPass, action: act, subnet: sub, deviceHash: hash })
+                }).then(window.doLogin);
+            } else {
+                fetch('/api/admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: window.currentAdminPass, action: act, deviceHash: hash })
+                }).then(window.doLogin);
+            }
+            return;
+        }
+
+        // 3. Ответ админа в тикете
+        var repBtn = e.target.closest('.adm-send-reply');
+        if (repBtn) {
+            var tid = repBtn.getAttribute('data-tid');
+            var rInp = document.getElementById('adm-reply-' + tid);
+            if (rInp && rInp.value.trim()) {
+                var tx = rInp.value.trim();
+                rInp.value = '';
+                fetch('/api/admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: window.currentAdminPass, action: 'admin_reply', ticketId: tid, text: tx })
+                }).then(window.loadTickets);
+            }
+            return;
+        }
+
+        // 4. Кнопки управления, диагностики и очистки БД
+        var id = e.target.id;
+        if (id === 'close-admin-btn') document.getElementById('admin-modal').style.display = 'none';
+        if (id === 'refresh-admin-btn') window.doLogin();
+        if (id === 'refresh-tickets-btn' && window.loadTickets) window.loadTickets();
+        if (id === 'refresh-logs-btn' && window.loadLogs) window.loadLogs();
+        if (id === 'add-link-row-btn' && window.addLinkRow) window.addLinkRow('', '', false);
+        if (id === 'reset-local-btn') { localStorage.clear(); location.reload(); }
+        if (id === 'cleanup-db-btn') {
+            var hb = document.getElementById('admin-health-box');
+            hb.style.display = 'block';
+            hb.innerHTML = '⏳ Очистка БД...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'cleanup' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb.innerHTML = (d.ok && d.result)
+                    ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
+                    : '❌ Ошибка';
+            });
+        }
+        if (id === 'health-check-btn') {
+            var hb2 = document.getElementById('admin-health-box');
+            hb2.style.display = 'block';
+            hb2.innerHTML = '⏳ Проверка...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'health' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb2.innerHTML = d.ok
+                    ? '🗄 <b>БД:</b> ' + (d.db.ok ? '🟢 ' + d.db.latencyMs + 'мс' : '🔴') + '<br>🤖 <b>Бот:</b> ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '<br>🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡')
+                    : '❌ Ошибка';
+            });
+        }
+        if (id === 'fix-webhook-btn') {
+            var hb3 = document.getElementById('admin-health-box');
+            hb3.style.display = 'block';
+            hb3.innerHTML = '⏳ Обновление Webhook...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'fix_webhook' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb3.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
+            });
+        }
+        if (id === 'save-portal-settings-btn') {
+            var linksArr = [];
+            document.querySelectorAll('.adm-link-row').forEach(function(r) {
+                var t = r.querySelector('.lnk-title').value.trim();
+                var u = r.querySelector('.lnk-url').value.trim();
+                var m = r.querySelector('.lnk-main').checked;
+                if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+            });
+            var st = document.getElementById('adm-settings-status');
+            st.innerText = 'Сохранение...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    password: window.currentAdminPass,
+                    action: 'save_settings',
+                    bannerText: document.getElementById('adm-banner-input').value,
+                    maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
+                    countdownTitle: document.getElementById('adm-cd-title').value,
+                    countdownTarget: document.getElementById('adm-cd-target').value,
+                    linksJson: linksArr
+                })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                st.innerText = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка');
+                if (d.ok && linksArr.length > 0 && window.renderLinks) window.renderLinks(linksArr);
+            });
+        }
+    });
+    </script>
+
 </body>
 </html>        
