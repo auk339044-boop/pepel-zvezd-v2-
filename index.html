@@ -248,6 +248,9 @@
     font-size: 13px;
     outline: none;
   }
+  .adm-input[type="datetime-local"] {
+    color-scheme: dark;
+  }
   .adm-btn-primary {
     width: 100%;
     padding: 12px;
@@ -425,16 +428,21 @@
       <div id="adm-pane-control" style="display:none;font-size:13px;">
         <div class="info-box">
           <div style="font-weight:700;color:#e9d5ff;margin-bottom:8px;">📢 Баннер, таймер и техработы</div>
+          
           <input type="text" id="adm-banner-input" class="adm-input" placeholder="Текст живого баннера...">
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <input type="text" id="adm-cd-title" class="adm-input" style="flex:1;margin:0;" placeholder="Название таймера...">
-            <input type="datetime-local" id="adm-cd-target" class="adm-input" style="margin:0;font-size:11px;">
+          
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <input type="text" id="adm-cd-title" class="adm-input" style="flex:1; min-width:140px; margin:0;" placeholder="Название таймера...">
+            <input type="datetime-local" id="adm-cd-target" class="adm-input" style="flex:1; min-width:180px; margin:0; padding:11px 12px; font-size:12px;">
           </div>
+          
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#fca5a5;margin-bottom:10px;">
             <input type="checkbox" id="adm-maint-checkbox"> 🚧 Включить режим технических работ
           </label>
+          
           <div style="font-weight:700;color:#bae6fd;margin:10px 0 6px;font-size:12px;">🔗 Редактор кнопок на главной:</div>
           <div id="adm-links-editor"></div>
+          
           <button type="button" id="add-link-row-btn" style="padding:6px 10px;border-radius:8px;border:1px dashed #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;margin-bottom:12px;">+ Добавить кнопку</button>
           <button type="button" id="save-portal-settings-btn" class="adm-btn-primary">💾 Сохранить и применить всё</button>
           <div id="adm-settings-status" style="font-size:12px;margin-top:6px;color:#4ade80;"></div>
@@ -465,13 +473,14 @@
   window.lastKnownMsgId = 0;
 
   var $ = function (id) { return document.getElementById(id); };
+  
+  // Безопасное создание элементов
   var el = function (tag, attrs, children) {
     var n = document.createElement(tag);
     if (attrs) for (var k in attrs) {
       if (k === 'class') n.className = attrs[k];
       else if (k === 'text') n.textContent = attrs[k];
       else if (k === 'style') n.style.cssText = attrs[k];
-      else if (k === 'html') n.innerHTML = attrs[k];
       else if (k === 'dataset') { for (var d in attrs[k]) n.dataset[d] = attrs[k][d]; }
       else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') n.addEventListener(k.slice(2), attrs[k]);
       else n.setAttribute(k, attrs[k]);
@@ -482,12 +491,17 @@
     });
     return n;
   };
+  
+  // Безопасный fetch
   var api = function (url, body) {
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {})
-    }).then(function (r) { return r.json(); });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
   };
 
   // ===== Открытие админки: 5 кликов по звезде, "root", Ctrl+Shift+I и т.д. =====
@@ -550,7 +564,7 @@
         window.cachedDevices = data.devices || [];
         window.renderDevices($('adm-search-input') ? $('adm-search-input').value : '');
       })
-      .catch(function (e) { if (err) err.textContent = 'Ошибка: ' + e.message; });
+      .catch(function (e) { if (err) err.textContent = 'Ошибка сети или сервера: ' + e.message; });
   };
 
   // ===== Действия над устройством =====
@@ -564,7 +578,8 @@
         .then(function (d) {
           if (!d.ok) alert('Ошибка заметки: ' + JSON.stringify(d));
           window.doLogin();
-        });
+        })
+        .catch(function(e) { alert('Ошибка сети: ' + e.message); window.doLogin(); });
       return;
     }
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳'; }
@@ -732,7 +747,8 @@
           hb.textContent = (d.ok && d.result)
             ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
             : '❌ Ошибка: ' + JSON.stringify(d);
-        });
+        })
+        .catch(function(e) { hb.textContent = '❌ Ошибка сети: ' + e.message; });
       return;
     }
 
@@ -747,7 +763,8 @@
               '🤖 Бот: ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '\n' +
               '🔗 Webhook: ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡')
             : '❌ Ошибка: ' + JSON.stringify(d);
-        });
+        })
+        .catch(function(e) { hb2.textContent = '❌ Ошибка сети: ' + e.message; });
       return;
     }
 
@@ -758,7 +775,8 @@
       api('/api/admin', { password: window.currentAdminPass, action: 'fix_webhook' })
         .then(function (d) {
           hb3.textContent = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + (d.description || JSON.stringify(d));
-        });
+        })
+        .catch(function(e) { hb3.textContent = '❌ Ошибка сети: ' + e.message; });
       return;
     }
 
@@ -768,21 +786,45 @@
         var t = r.querySelector('.lnk-title').value.trim();
         var u = r.querySelector('.lnk-url').value.trim();
         var m = r.querySelector('.lnk-main').checked;
-        if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+        
+        // Защита от пустых и невалидных ссылок
+        if (!t || !u) return;
+        
+        // Авто-исправление ссылок
+        if (u.indexOf('http') !== 0 && u.indexOf('tg://') !== 0) {
+          u = 'https://' + u;
+        }
+        linksArr.push({ title: t, url: u, is_main: m });
       });
+      
       var st = $('adm-settings-status');
       st.textContent = 'Сохранение...';
-      api('/api/admin', {
+      st.style.color = '#94a3b8';
+
+      var payload = {
         password: window.currentAdminPass,
         action: 'save_settings',
-        bannerText: $('adm-banner-input').value,
+        bannerText: $('adm-banner-input').value || '',
         maintenanceMode: $('adm-maint-checkbox').checked,
-        countdownTitle: $('adm-cd-title').value,
-        countdownTarget: $('adm-cd-target').value,
+        countdownTitle: $('adm-cd-title').value || '',
+        countdownTarget: $('adm-cd-target').value || null, // null вместо ""
         linksJson: linksArr
-      }).then(function (d) {
-        st.textContent = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка');
-        if (d.ok && linksArr.length > 0) window.renderLinks(linksArr);
+      };
+
+      api('/api/admin', payload).then(function (d) {
+        if (d.ok) {
+          st.textContent = '✅ Настройки применены!';
+          st.style.color = '#4ade80';
+          if (linksArr.length > 0) window.renderLinks(linksArr);
+        } else {
+          st.textContent = '❌ ' + (d.error || d.description || 'Ошибка сервера');
+          st.style.color = '#ef4444';
+          console.error('Детали ошибки сохранения:', d);
+        }
+      }).catch(function(e) {
+        st.textContent = '❌ Ошибка сети';
+        st.style.color = '#ef4444';
+        console.error(e);
       });
     }
   };
@@ -839,7 +881,7 @@
           card.appendChild(replyRow);
           box.appendChild(card);
         });
-      });
+      }).catch(function(e) { box.textContent = 'Ошибка загрузки: ' + e.message; });
   };
 
   // ===== Логи =====
@@ -873,7 +915,7 @@
             if (l.details) row.appendChild(el('div', { style: 'color:#94a3b8;margin-top:2px;', text: l.details }));
             logsList.appendChild(row);
           });
-        });
+        }).catch(function(e) { logsList.textContent = 'Ошибка загрузки: ' + e.message; });
     }
   };
 
@@ -1081,6 +1123,15 @@
       if ($('adm-banner-input')) $('adm-banner-input').value = cfg.banner_text || '';
       if ($('adm-maint-checkbox')) $('adm-maint-checkbox').checked = Boolean(cfg.maintenance_mode);
       if ($('adm-cd-title')) $('adm-cd-title').value = cfg.countdown_title || '';
+      if ($('adm-cd-target') && cfg.countdown_target) {
+          // Безопасное форматирование для input[type=datetime-local]
+          try {
+              var d = new Date(cfg.countdown_target);
+              if (!isNaN(d.getTime())) {
+                  $('adm-cd-target').value = d.toISOString().slice(0, 16);
+              }
+          } catch (e) {}
+      }
 
       var ed = $('adm-links-editor');
       if (ed) {
