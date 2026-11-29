@@ -11,7 +11,7 @@ function tgCall(token, method, payload) {
 }
 
 export default async function handler(req, res) {
-    // ПРОВЕРКА СЕКРЕТНОГО ТОКЕНА
+    // 1. Проверка секретного токена
     const secret = process.env.TG_WEBHOOK_SECRET;
     if (secret) {
         const incomingSecret = req.headers['x-telegram-bot-api-secret-token'];
@@ -29,10 +29,9 @@ export default async function handler(req, res) {
 
     const update = req.body || {};
     const msg = update.message || update.edited_message;
-    if (!msg || !msg.text || !msg.message_thread_id || (msg.from && msg.from.is_bot)) {
-        return res.status(200).json({ ok: true });
-    }
-    if (TG_CHAT_ID && String(msg.chat.id).trim() !== String(TG_CHAT_ID).trim()) {
+
+    // Игнорируем пустые сообщения и сообщения от других ботов
+    if (!msg || !msg.text || (msg.from && msg.from.is_bot)) {
         return res.status(200).json({ ok: true });
     }
 
@@ -44,6 +43,84 @@ export default async function handler(req, res) {
     const threadId = msg.message_thread_id;
     const rawText = msg.text.trim();
     const lowerText = rawText.toLowerCase();
+
+    // ==========================================================
+    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (Создаем новый тикет)
+    // ==========================================================
+    if (chatId > 0) {
+        if (rawText.startsWith('/')) {
+            await tgCall(token, 'sendMessage', {
+                chat_id: chatId,
+                text: '👋 Привет! Напиши мне свой вопрос или отзыв, и администрация ответит тебе здесь.'
+            });
+            return res.status(200).json({ ok: true });
+        }
+
+        try {
+            const ticketId = Math.floor(1000000 + Math.random() * 9000000);
+            // ИМЕННО ТУТ МЕНЯЕТСЯ НАЗВАНИЕ ТЕМЫ ДЛЯ ТЕЛЕГРАММА: просто #1234567
+            const topicTitle = `#${ticketId}`;
+            const safeText = escapeHTML(rawText.slice(0, 1000));
+
+            const topicRes = await tgCall(token, 'createForumTopic', {
+                chat_id: TG_CHAT_ID.trim(),
+                name: topicTitle
+            });
+
+            if (!topicRes.ok) {
+                console.error('Не удалось создать топик:', topicRes);
+                return res.status(200).json({ ok: true });
+            }
+
+            const newThreadId = topicRes.result.message_thread_id;
+
+            await tgCall(token, 'sendMessage', {
+                chat_id: TG_CHAT_ID.trim(),
+                message_thread_id: newThreadId,
+                text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n👤 <b>От:</b> ${escapeHTML(msg.from.first_name || 'Юзер')} (ID: <code>${msg.from.id}</code>)\n\n${safeText}`,
+                parse_mode: 'HTML'
+            });
+
+            const initChatPayload = JSON.stringify({
+                ticket_id: String(ticketId),
+                thread_id: newThreadId,
+                sender: 'user',
+                message_text: rawText.slice(0, 1000),
+                device_hash: `tg_${msg.from.id}`
+            });
+
+            await httpsRequest({
+                hostname, port: 443,
+                path: '/rest/v1/ticket_messages',
+                method: 'POST', family: 4,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': apiKey,
+                    'Prefer': 'return=minimal',
+                    'Content-Length': Buffer.byteLength(initChatPayload)
+                }
+            }, initChatPayload);
+
+            await tgCall(token, 'sendMessage', {
+                chat_id: chatId,
+                text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
+                parse_mode: 'HTML'
+            });
+
+            return res.status(200).json({ ok: true });
+
+        } catch (e) {
+            console.error('Ошибка при создании тикета из ЛС:', e);
+            return res.status(200).json({ ok: true });
+        }
+    }
+
+    // ==========================================================
+    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Админ отвечает в тикет)
+    // ==========================================================
+    if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) {
+        return res.status(200).json({ ok: true });
+    }
 
     try {
         const findRes = await httpsRequest({
@@ -78,6 +155,13 @@ export default async function handler(req, res) {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
                 return res.status(200).json({ ok: true });
             }
+            
+            // Запрещаем банить по Telegram ID
+            if (String(ticketInfo.device_hash).startsWith('tg_')) {
+                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Это сообщение из Telegram. Бан по Hardware ID недоступен.' });
+                return res.status(200).json({ ok: true });
+            }
+
             const reason = rawText.slice(4).trim() || 'Заблокирован администратором в тикете';
             const banPayload = JSON.stringify({ device_hash: ticketInfo.device_hash, reason, expires_at: null });
             await httpsRequest({
@@ -105,6 +189,12 @@ export default async function handler(req, res) {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
                 return res.status(200).json({ ok: true });
             }
+
+            if (String(ticketInfo.device_hash).startsWith('tg_')) {
+                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Это сообщение из Telegram. Мут по Hardware ID недоступен.' });
+                return res.status(200).json({ ok: true });
+            }
+
             const args = rawText.slice(5).trim().split(/\s+/).filter(Boolean);
             let minutes = 30;
             let reason = 'Временное ограничение доступа (Мут)';
@@ -157,9 +247,20 @@ export default async function handler(req, res) {
                     'Content-Length': Buffer.byteLength(payload)
                 }
             }, payload);
+
+            // Отправляем ответ пользователю в ЛС
+            if (ticketInfo.device_hash && String(ticketInfo.device_hash).startsWith('tg_')) {
+                const tgUserId = String(ticketInfo.device_hash).replace('tg_', '');
+                await tgCall(token, 'sendMessage', {
+                    chat_id: tgUserId,
+                    text: `💬 <b>Ответ администрации:</b>\n\n${escapeHTML(rawText)}`,
+                    parse_mode: 'HTML'
+                }).catch(() => {});
+            }
         }
     } catch (e) {
         console.error('Webhook error:', e.message);
     }
+
     return res.status(200).json({ ok: true });
 }
