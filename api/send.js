@@ -133,6 +133,7 @@ export default async function handler(req, res) {
     try {
         const ticketId = Math.floor(1000000 + Math.random() * 9000000);
         const isAdminCall = category === 'admin';
+        // ТУТ ОСТАЕТСЯ ПРЕФИКС ДЛЯ САЙТА: #отзыв_ или #админ_
         const tagPrefix = isAdminCall ? 'админ' : 'отзыв';
         const categoryLabel = isAdminCall ? '🚨 Вызов админа' : '⭐️ Отзыв';
         const topicTitle = `#${tagPrefix}_${ticketId}`;
