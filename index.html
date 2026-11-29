@@ -208,7 +208,7 @@
             </select>
             <input type="text" id="hp-website" name="website" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
             <textarea id="user-msg" class="feedback-textarea" placeholder="Введите ваше сообщение здесь..."></textarea>
-            <button type="button" id="send-btn" class="btn-submit">Отправить сообщение</button>
+            <button type="button" id="send-btn" onclick="window.sendUserTicket()" class="btn-submit">Отправить сообщение</button>
             <div id="status-text" class="status-msg"></div>
 
             <div id="live-chat-box" style="display:none;margin-top:20px;border-top:1px solid rgba(192,132,252,0.2);padding-top:16px;">
@@ -217,12 +217,12 @@
                         <div style="font-size:13px;font-weight:700;color:#f8fafc;">💬 Чат с поддержкой #<span id="chat-ticket-num"></span></div>
                         <div style="font-size:11px;color:#4ade80;margin-top:2px;">● Диалог активен</div>
                     </div>
-                    <button type="button" id="close-chat-btn" style="background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;padding:5px 9px;border-radius:8px;font-size:12px;cursor:pointer;">✕</button>
+                    <button type="button" id="close-chat-btn" onclick="window.closeUserChat()" style="background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;padding:5px 9px;border-radius:8px;font-size:12px;cursor:pointer;">✕</button>
                 </div>
                 <div id="chat-messages-list" style="height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;background:rgba(11,15,25,0.85);padding:14px;border-left:1px solid rgba(255,255,255,0.06);border-right:1px solid rgba(255,255,255,0.06);font-size:13px;"></div>
                 <div style="display:flex;gap:8px;background:rgba(30,41,59,0.6);padding:10px;border-radius:0 0 12px 12px;border:1px solid rgba(255,255,255,0.06);">
                     <input type="text" id="chat-reply-input" placeholder="Напишите сообщение..." style="flex:1;padding:10px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:13px;outline:none;">
-                    <button type="button" id="send-reply-btn" style="width:40px;height:40px;border-radius:50%;border:none;background:linear-gradient(135deg,#a855f7,#c084fc);color:#0b0f19;font-weight:700;font-size:15px;cursor:pointer;">➤</button>
+                    <button type="button" id="send-reply-btn" onclick="window.sendUserChatReply()" style="width:40px;height:40px;border-radius:50%;border:none;background:linear-gradient(135deg,#a855f7,#c084fc);color:#0b0f19;font-weight:700;font-size:15px;cursor:pointer;">➤</button>
                 </div>
             </div>
             <footer>&copy; 2026 Пепел звезд. Все права защищены.</footer>
@@ -232,29 +232,29 @@
         <div style="max-width:680px;margin:0 auto;background:rgba(15,23,42,0.98);border:1px solid rgba(192,132,252,0.35);border-radius:20px;padding:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
                 <h2 style="font-size:17px;color:#e9d5ff;">🛡 Командный центр «Пепел звёзд»</h2>
-                <button type="button" id="close-admin-btn" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
+                <button type="button" id="close-admin-btn" onclick="window.admCmd('close')" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">✕</button>
             </div>
 
             <div id="admin-auth-box">
                 <input type="password" id="admin-pass-input" placeholder="Введите ADMIN_PASSWORD..." style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:#0b0f19;color:#fff;margin-bottom:12px;">
-                <button type="button" id="login-admin-btn" onclick="if(window.doLogin)window.doLogin();" style="width:100%;padding:12px;border-radius:10px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">Войти в панель</button>
+                <button type="button" id="login-admin-btn" onclick="window.doLogin()" style="width:100%;padding:12px;border-radius:10px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">Войти в панель</button>
                 <div id="admin-auth-err" style="color:#ef4444;font-size:13px;margin-top:8px;"></div>
             </div>
 
             <div id="admin-content-box" style="display:none;">
                 <div style="display:flex;gap:5px;margin-bottom:16px;">
-                    <button type="button" class="adm-tab-btn active" data-tab="devices">🖥 Юзеры</button>
-                    <button type="button" class="adm-tab-btn" data-tab="dialogs">💬 Диалоги</button>
-                    <button type="button" class="adm-tab-btn" data-tab="logs">📜 Логи</button>
-                    <button type="button" class="adm-tab-btn" data-tab="control">🎛 Пульт</button>
+                    <button type="button" class="adm-tab-btn active" data-tab="devices" onclick="window.switchAdmTab(this,'devices')">🖥 Юзеры</button>
+                    <button type="button" class="adm-tab-btn" data-tab="dialogs" onclick="window.switchAdmTab(this,'dialogs')">💬 Диалоги</button>
+                    <button type="button" class="adm-tab-btn" data-tab="logs" onclick="window.switchAdmTab(this,'logs')">📜 Логи</button>
+                    <button type="button" class="adm-tab-btn" data-tab="control" onclick="window.switchAdmTab(this,'control')">🎛 Пульт</button>
                 </div>
 
                 <div id="adm-pane-devices">
                     <div id="adm-kpi-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;"></div>
                     <div style="display:flex;gap:8px;margin-bottom:12px;">
                         <input type="text" id="adm-search-input" placeholder="🔍 Поиск по IP, fp_..., заметке..." style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;outline:none;">
-                        <button type="button" id="export-csv-btn" style="padding:8px 12px;border-radius:10px;border:1px solid #4ade80;background:rgba(74,222,128,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">📥 CSV</button>
-                        <button type="button" id="refresh-admin-btn" style="padding:8px 10px;border-radius:10px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:12px;cursor:pointer;">🔄</button>
+                        <button type="button" id="export-csv-btn" onclick="window.admCmd('csv')" style="padding:8px 12px;border-radius:10px;border:1px solid #4ade80;background:rgba(74,222,128,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">📥 CSV</button>
+                        <button type="button" id="refresh-admin-btn" onclick="window.doLogin()" style="padding:8px 10px;border-radius:10px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:12px;cursor:pointer;">🔄</button>
                     </div>
                     <div id="admin-devices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
                 </div>
@@ -262,7 +262,7 @@
                 <div id="adm-pane-dialogs" style="display:none;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                         <span style="font-size:12px;color:#94a3b8;">Обращения пользователей:</span>
-                        <button type="button" id="refresh-tickets-btn" style="padding:5px 10px;border-radius:8px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄 Обновить</button>
+                        <button type="button" id="refresh-tickets-btn" onclick="window.loadTickets()" style="padding:5px 10px;border-radius:8px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄 Обновить</button>
                     </div>
                     <div id="adm-tickets-list" style="display:flex;flex-direction:column;gap:10px;"></div>
                 </div>
@@ -274,11 +274,10 @@
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                         <span style="font-weight:700;color:#fca5a5;">🛡 Журнал событий безопасности</span>
-                        <button type="button" id="refresh-logs-btn" style="padding:4px 8px;border-radius:6px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄</button>
+                        <button type="button" id="refresh-logs-btn" onclick="window.loadLogs()" style="padding:4px 8px;border-radius:6px;border:1px solid #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;">🔄</button>
                     </div>
                     <div id="adm-logs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
                 </div>
-
                 <div id="adm-pane-control" style="display:none;font-size:13px;">
                     <div style="background:rgba(30,41,59,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:12px;">
                         <div style="font-weight:700;color:#e9d5ff;margin-bottom:8px;">📢 Баннер, таймер и техработы</div>
@@ -292,17 +291,17 @@
                         </label>
                         <div style="font-weight:700;color:#bae6fd;margin:10px 0 6px;font-size:12px;">🔗 Редактор кнопок на главной странице:</div>
                         <div id="adm-links-editor" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
-                        <button type="button" id="add-link-row-btn" style="padding:6px 10px;border-radius:8px;border:1px dashed #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;margin-bottom:12px;">+ Добавить кнопку</button>
-                        <button type="button" id="save-portal-settings-btn" style="width:100%;padding:11px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">💾 Сохранить и применить всё</button>
+                        <button type="button" id="add-link-row-btn" onclick="window.admCmd('add_link')" style="padding:6px 10px;border-radius:8px;border:1px dashed #c084fc;background:transparent;color:#e9d5ff;font-size:11px;cursor:pointer;margin-bottom:12px;">+ Добавить кнопку</button>
+                        <button type="button" id="save-portal-settings-btn" onclick="window.admCmd('save')" style="width:100%;padding:11px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">💾 Сохранить и применить всё</button>
                         <div id="adm-settings-status" style="font-size:12px;margin-top:6px;color:#4ade80;"></div>
                     </div>
 
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
-                        <button type="button" id="health-check-btn" style="padding:10px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.1);color:#bae6fd;font-size:12px;font-weight:600;cursor:pointer;">🩺 Диагностика систем</button>
-                        <button type="button" id="fix-webhook-btn" style="padding:10px;border-radius:10px;border:1px solid #c084fc;background:rgba(192,132,252,0.1);color:#e9d5ff;font-size:12px;font-weight:600;cursor:pointer;">🔗 Починить Webhook</button>
-                        <button type="button" id="open-eruda-btn" style="padding:10px;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,0.1);color:#fde68a;font-size:12px;font-weight:600;cursor:pointer;">🛠 Консоль отладки (F12)</button>
-                        <button type="button" id="reset-local-btn" style="padding:10px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,0.1);color:#fca5a5;font-size:12px;font-weight:600;cursor:pointer;">🧹 Сброс моего кэша</button>
-                        <button type="button" id="cleanup-db-btn" style="grid-column:span 2;padding:10px;border-radius:10px;border:1px solid #22c55e;background:rgba(34,197,94,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">♻️ Очистить старые логи и чаты (&gt;14 дней)</button>
+                        <button type="button" id="health-check-btn" onclick="window.admCmd('health')" style="padding:10px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.1);color:#bae6fd;font-size:12px;font-weight:600;cursor:pointer;">🩺 Диагностика систем</button>
+                        <button type="button" id="fix-webhook-btn" onclick="window.admCmd('webhook')" style="padding:10px;border-radius:10px;border:1px solid #c084fc;background:rgba(192,132,252,0.1);color:#e9d5ff;font-size:12px;font-weight:600;cursor:pointer;">🔗 Починить Webhook</button>
+                        <button type="button" id="open-eruda-btn" onclick="window.admCmd('eruda')" style="padding:10px;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,0.1);color:#fde68a;font-size:12px;font-weight:600;cursor:pointer;">🛠 Консоль отладки (F12)</button>
+                        <button type="button" id="reset-local-btn" onclick="window.admCmd('reset')" style="padding:10px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,0.1);color:#fca5a5;font-size:12px;font-weight:600;cursor:pointer;">🧹 Сброс моего кэша</button>
+                        <button type="button" id="cleanup-db-btn" onclick="window.admCmd('cleanup')" style="grid-column:span 2;padding:10px;border-radius:10px;border:1px solid #22c55e;background:rgba(34,197,94,0.1);color:#86efac;font-size:12px;font-weight:600;cursor:pointer;">♻️ Очистить старые логи и чаты (&gt;14 дней)</button>
                     </div>
                     <div id="admin-health-box" style="display:none;background:rgba(11,15,25,0.85);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:12px;font-size:12px;line-height:1.6;"></div>
                 </div>
@@ -357,6 +356,17 @@
         });
     })();
 
+    window.switchAdmTab = function(btnEl, tabName) {
+        document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+        if (btnEl) btnEl.classList.add('active');
+        document.getElementById('adm-pane-devices').style.display = (tabName === 'devices') ? 'block' : 'none';
+        document.getElementById('adm-pane-dialogs').style.display = (tabName === 'dialogs') ? 'block' : 'none';
+        document.getElementById('adm-pane-logs').style.display = (tabName === 'logs') ? 'block' : 'none';
+        document.getElementById('adm-pane-control').style.display = (tabName === 'control') ? 'block' : 'none';
+        if (tabName === 'dialogs' && window.loadTickets) window.loadTickets();
+        if (tabName === 'logs' && window.loadLogs) window.loadLogs();
+    };
+
     window.doLogin = function() {
         var pInp = document.getElementById('admin-pass-input');
         if (pInp && pInp.value) window.currentAdminPass = pInp.value;
@@ -390,6 +400,35 @@
     };
     </script>
     <script>
+    window.admAct = function(act, hash, sub) {
+        if (act === 'note') {
+            var dev = (window.cachedDevices || []).find(function(x) { return x.device_hash === hash; });
+            var n = prompt('Заметка для ' + hash + ':', dev ? (dev.admin_note || '') : '');
+            if (n !== null) {
+                fetch('/api/admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: window.currentAdminPass, action: 'save_note', deviceHash: hash, noteText: n })
+                }).then(window.doLogin);
+            }
+            return;
+        }
+        if (act === 'ban_subnet' || act === 'unban_subnet') {
+            var cleanSub = String(sub || '').split(',').shift().trim();
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: act, subnet: cleanSub, deviceHash: hash })
+            }).then(window.doLogin);
+            return;
+        }
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: window.currentAdminPass, action: act, deviceHash: hash })
+        }).then(window.doLogin);
+    };
+
     window.renderDevices = function(qStr) {
         var list = document.getElementById('admin-devices-list');
         var kpi = document.getElementById('adm-kpi-row');
@@ -425,19 +464,19 @@
             var bCol = d.is_banned ? '#ef4444' : (d.is_shadowbanned ? '#a855f7' : (d.is_subnet_banned ? '#eab308' : 'rgba(255,255,255,0.08)'));
             card.style.cssText = 'background:rgba(30,41,59,0.5);border:1px solid ' + bCol + ';border-radius:12px;padding:12px;font-size:12px;';
 
-            var sub = (Array.isArray(d.subnets) && d.subnets.length > 0) ? String(d.subnets) : '';
+            var sub = (Array.isArray(d.subnets) && d.subnets.length > 0) ? String(d.subnets.slice(0, 1)) : '';
             var btns = '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">' +
-                '<button type="button" class="dev-act-btn" data-act="note" data-hash="' + d.device_hash + '" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
+                '<button type="button" onclick="window.admAct(\'note\',\'' + d.device_hash + '\',\'\')" style="background:rgba(56,189,248,0.15);color:#bae6fd;border:1px solid rgba(56,189,248,0.3);padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">📝</button>';
             if (sub) {
                 btns += d.is_subnet_banned
-                    ? '<button type="button" class="dev-act-btn" data-act="unban_subnet" data-hash="' + d.device_hash + '" data-sub="' + sub + '" style="background:#eab308;color:#020617;border:none;padding:5px 7px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">🌐 Снять /24</button>'
-                    : '<button type="button" class="dev-act-btn" data-act="ban_subnet" data-hash="' + d.device_hash + '" data-sub="' + sub + '" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid #eab308;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">🌐 /24</button>';
+                    ? '<button type="button" onclick="window.admAct(\'unban_subnet\',\'' + d.device_hash + '\',\'' + sub + '\')" style="background:#eab308;color:#020617;border:none;padding:5px 7px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">🌐 Снять /24</button>'
+                    : '<button type="button" onclick="window.admAct(\'ban_subnet\',\'' + d.device_hash + '\',\'' + sub + '\')" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid #eab308;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">🌐 /24</button>';
             }
             if (d.is_banned || d.is_shadowbanned) {
-                btns += '<button type="button" class="dev-act-btn" data-act="unban" data-hash="' + d.device_hash + '" style="background:#22c55e;color:#020617;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
+                btns += '<button type="button" onclick="window.admAct(\'unban\',\'' + d.device_hash + '\',\'\')" style="background:#22c55e;color:#020617;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">Снять</button>';
             } else {
-                btns += '<button type="button" class="dev-act-btn" data-act="shadowban" data-hash="' + d.device_hash + '" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>' +
-                        '<button type="button" class="dev-act-btn" data-act="ban" data-hash="' + d.device_hash + '" style="background:#ef4444;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
+                btns += '<button type="button" onclick="window.admAct(\'shadowban\',\'' + d.device_hash + '\',\'\')" style="background:rgba(168,85,247,0.25);color:#e9d5ff;border:1px solid #c084fc;padding:5px 7px;border-radius:6px;font-size:11px;cursor:pointer;">👻 Тень</button>' +
+                        '<button type="button" onclick="window.admAct(\'ban\',\'' + d.device_hash + '\',\'\')" style="background:#ef4444;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;">⛔️ Бан</button>';
             }
             btns += '</div>';
 
@@ -459,6 +498,144 @@
                 '</div>';
             list.appendChild(card);
         });
+    };
+    </script>
+    <script>
+    window.addLinkRow = function(t, u, m) {
+        var ed = document.getElementById('adm-links-editor');
+        if (!ed) return;
+        var r = document.createElement('div');
+        r.className = 'adm-link-row';
+        r.style.cssText = 'display:flex;gap:5px;align-items:center;';
+        r.innerHTML =
+            '<input type="text" class="lnk-title" value="' + (t || '').replace(/"/g, '&quot;') + '" placeholder="Название" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
+            '<input type="text" class="lnk-url" value="' + (u || '').replace(/"/g, '&quot;') + '" placeholder="Ссылка" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
+            '<label style="font-size:11px;color:#c084fc;"><input type="checkbox" class="lnk-main" ' + (m ? 'checked' : '') + '> ★</label>' +
+            '<button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;color:#ef4444;font-size:14px;cursor:pointer;">✕</button>';
+        ed.appendChild(r);
+    };
+
+    window.renderLinks = function(arr) {
+        var c = document.getElementById('dynamic-links-container');
+        if (!c || !Array.isArray(arr) || arr.length === 0) return;
+        c.innerHTML = '';
+        arr.forEach(function(item) {
+            if (!item.title || !item.url) return;
+            var a = document.createElement('a');
+            a.href = item.url;
+            a.className = item.is_main ? 'btn-link btn-main' : 'btn-link';
+            a.innerText = item.title;
+            if (item.url.indexOf('http') === 0) {
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+            }
+            c.appendChild(a);
+        });
+    };
+
+    window.admCmd = function(cmd) {
+        if (cmd === 'close') {
+            document.getElementById('admin-modal').style.display = 'none';
+            return;
+        }
+        if (cmd === 'add_link') {
+            window.addLinkRow('', '', false);
+            return;
+        }
+        if (cmd === 'reset') {
+            localStorage.clear();
+            location.reload();
+            return;
+        }
+        if (cmd === 'eruda') {
+            var s = document.createElement('script');
+            s.src = 'https://jsdelivr.net';
+            s.onload = function() { if (window.eruda) window.eruda.init(); };
+            document.body.appendChild(s);
+            document.getElementById('admin-modal').style.display = 'none';
+            return;
+        }
+        if (cmd === 'csv') {
+            var csv = 'Hardware_ID,Device,Visits,IPs,Real_IPs,Locations,Banned\n';
+            window.cachedDevices.forEach(function(d) {
+                csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', d.is_banned].join(',') + '\n';
+            });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+            a.download = 'pepel_zvezd.csv';
+            a.click();
+            return;
+        }
+        if (cmd === 'cleanup') {
+            var hb = document.getElementById('admin-health-box');
+            hb.style.display = 'block';
+            hb.innerHTML = '⏳ Очистка БД...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'cleanup' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb.innerHTML = (d.ok && d.result)
+                    ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
+                    : '❌ Ошибка';
+            });
+            return;
+        }
+        if (cmd === 'health') {
+            var hb2 = document.getElementById('admin-health-box');
+            hb2.style.display = 'block';
+            hb2.innerHTML = '⏳ Проверка...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'health' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb2.innerHTML = d.ok
+                    ? '🗄 <b>БД:</b> ' + (d.db.ok ? '🟢 ' + d.db.latencyMs + 'мс' : '🔴') + '<br>🤖 <b>Бот:</b> ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '<br>🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡')
+                    : '❌ Ошибка';
+            });
+            return;
+        }
+        if (cmd === 'webhook') {
+            var hb3 = document.getElementById('admin-health-box');
+            hb3.style.display = 'block';
+            hb3.innerHTML = '⏳ Обновление Webhook...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: window.currentAdminPass, action: 'fix_webhook' })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                hb3.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
+            });
+            return;
+        }
+        if (cmd === 'save') {
+            var linksArr = [];
+            document.querySelectorAll('.adm-link-row').forEach(function(r) {
+                var t = r.querySelector('.lnk-title').value.trim();
+                var u = r.querySelector('.lnk-url').value.trim();
+                var m = r.querySelector('.lnk-main').checked;
+                if (t && u) linksArr.push({ title: t, url: u, is_main: m });
+            });
+            var st = document.getElementById('adm-settings-status');
+            st.innerText = 'Сохранение...';
+            fetch('/api/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    password: window.currentAdminPass,
+                    action: 'save_settings',
+                    bannerText: document.getElementById('adm-banner-input').value,
+                    maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
+                    countdownTitle: document.getElementById('adm-cd-title').value,
+                    countdownTarget: document.getElementById('adm-cd-target').value,
+                    linksJson: linksArr
+                })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                st.innerText = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка');
+                if (d.ok && linksArr.length > 0) window.renderLinks(linksArr);
+            });
+        }
     };
     </script>
     <script>
@@ -491,14 +668,26 @@
         .then(function(r) { return r.json(); })
         .then(function(d) {
             if (!d.ok || !Array.isArray(d.messages) || d.messages.length === 0) return;
-            var latest = d.messages;
-            if (window.lastKnownMsgId > 0 && latest.id > window.lastKnownMsgId && latest.sender === 'user') {
+            var latest = d.messages.slice(0, 1).shift();
+            if (latest && window.lastKnownMsgId > 0 && latest.id > window.lastKnownMsgId && latest.sender === 'user') {
                 playSonarPing();
                 window.loadTickets();
             }
-            window.lastKnownMsgId = latest.id;
+            if (latest) window.lastKnownMsgId = latest.id;
         }).catch(function(){});
     }, 8000);
+
+    window.sendAdmReply = function(tid) {
+        var rInp = document.getElementById('adm-reply-' + tid);
+        if (!rInp || !rInp.value.trim()) return;
+        var tx = rInp.value.trim();
+        rInp.value = '';
+        fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: window.currentAdminPass, action: 'admin_reply', ticketId: tid, text: tx })
+        }).then(window.loadTickets);
+    };
 
     window.loadTickets = function() {
         var box = document.getElementById('adm-tickets-list');
@@ -517,8 +706,9 @@
                 box.innerHTML = '<div style="color:#64748b;font-size:12px;">Диалогов пока нет</div>';
                 return;
             }
-            if (data.messages && data.messages.id > window.lastKnownMsgId) {
-                window.lastKnownMsgId = data.messages.id;
+            var firstMsg = data.messages.slice(0, 1).shift();
+            if (firstMsg && firstMsg.id > window.lastKnownMsgId) {
+                window.lastKnownMsgId = firstMsg.id;
             }
             var grp = {};
             data.messages.slice().reverse().forEach(function(m) {
@@ -532,7 +722,7 @@
                 grp[tId].forEach(function(m) {
                     h += '<div style="color:' + (m.sender === 'admin' ? '#c084fc' : '#e2e8f0') + ';"><b>' + (m.sender === 'admin' ? '🛡 Админ:' : '👤 Юзер:') + '</b> ' + m.message_text + '</div>';
                 });
-                h += '</div><div style="display:flex;gap:6px;"><input type="text" id="adm-reply-' + tId + '" placeholder="Ответ..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;"><button type="button" class="adm-send-reply" data-tid="' + tId + '" style="padding:7px 12px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">➤</button></div>';
+                h += '</div><div style="display:flex;gap:6px;"><input type="text" id="adm-reply-' + tId + '" placeholder="Ответ..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:12px;"><button type="button" onclick="window.sendAdmReply(\'' + tId + '\')" style="padding:7px 12px;border-radius:8px;border:none;background:#a855f7;color:#0b0f19;font-weight:700;cursor:pointer;">➤</button></div>';
                 card.innerHTML = h;
                 box.appendChild(card);
             });
@@ -575,248 +765,8 @@
             });
         }
     };
-
-    window.addLinkRow = function(t, u, m) {
-        var ed = document.getElementById('adm-links-editor');
-        if (!ed) return;
-        var r = document.createElement('div');
-        r.className = 'adm-link-row';
-        r.style.cssText = 'display:flex;gap:5px;align-items:center;';
-        r.innerHTML =
-            '<input type="text" class="lnk-title" value="' + (t || '').replace(/"/g, '&quot;') + '" placeholder="Название" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
-            '<input type="text" class="lnk-url" value="' + (u || '').replace(/"/g, '&quot;') + '" placeholder="Ссылка" style="flex:1;padding:7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:#0b0f19;color:#fff;font-size:11px;">' +
-            '<label style="font-size:11px;color:#c084fc;"><input type="checkbox" class="lnk-main" ' + (m ? 'checked' : '') + '> ★</label>' +
-            '<button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;color:#ef4444;font-size:14px;cursor:pointer;">✕</button>';
-        ed.appendChild(r);
-    };
-
-    window.renderLinks = function(arr) {
-        var c = document.getElementById('dynamic-links-container');
-        if (!c || !Array.isArray(arr) || arr.length === 0) return;
-        c.innerHTML = '';
-        arr.forEach(function(item) {
-            if (!item.title || !item.url) return;
-            var a = document.createElement('a');
-            a.href = item.url;
-            a.className = item.is_main ? 'btn-link btn-main' : 'btn-link';
-            a.innerText = item.title;
-            if (item.url.indexOf('http') === 0) {
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-            }
-            c.appendChild(a);
-        });
-    };
     </script>
     <script>
-    function fetchChat() {
-        var tId = localStorage.getItem('active_ticket_id');
-        if (!tId) return;
-        fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'history', ticketId: tId })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-            if (!d.ok || !Array.isArray(d.messages)) return;
-            var box = document.getElementById('chat-messages-list');
-            if (!box) return;
-            box.innerHTML = '';
-            d.messages.forEach(function(m) {
-                var isAdm = m.sender === 'admin';
-                var w = document.createElement('div');
-                w.style.cssText = 'display:flex;flex-direction:column;max-width:82%;' + (isAdm ? 'align-self:flex-start;' : 'align-self:flex-end;');
-                w.innerHTML = '<div style="padding:10px 14px;line-height:1.45;word-wrap:break-word;' + (isAdm ? 'background:rgba(30,41,59,0.95);border:1px solid rgba(192,132,252,0.35);color:#f8fafc;border-radius:16px 16px 16px 4px;' : 'background:linear-gradient(135deg,#6b21a8,#4c1d95);color:#fff;border-radius:16px 16px 4px 16px;') + '">' + (isAdm ? '<div style="font-size:11px;font-weight:700;color:#c084fc;margin-bottom:4px;">🛡 Администратор</div>' : '') + m.message_text + '</div>';
-                box.appendChild(w);
-            });
-            box.scrollTop = box.scrollHeight;
-        }).catch(function(){});
-    }
-
-    function openChat(tId) {
-        if (!tId) return;
-        localStorage.setItem('active_ticket_id', tId);
-        document.getElementById('chat-ticket-num').innerText = tId;
-        document.getElementById('live-chat-box').style.display = 'block';
-        fetchChat();
-        if (window.fallbackPollTimer) clearInterval(window.fallbackPollTimer);
-        window.fallbackPollTimer = setInterval(fetchChat, 3000);
-    }
-
-    document.addEventListener('click', function(e) {
-        var tab = e.target.closest('.adm-tab-btn');
-        if (tab) {
-            document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
-            tab.classList.add('active');
-            var t = tab.getAttribute('data-tab');
-            document.getElementById('adm-pane-devices').style.display = (t === 'devices') ? 'block' : 'none';
-            document.getElementById('adm-pane-dialogs').style.display = (t === 'dialogs') ? 'block' : 'none';
-            document.getElementById('adm-pane-logs').style.display = (t === 'logs') ? 'block' : 'none';
-            document.getElementById('adm-pane-control').style.display = (t === 'control') ? 'block' : 'none';
-            if (t === 'dialogs' && window.loadTickets) window.loadTickets();
-            if (t === 'logs' && window.loadLogs) window.loadLogs();
-            return;
-        }
-
-        var devBtn = e.target.closest('.dev-act-btn');
-        if (devBtn) {
-            var act = devBtn.getAttribute('data-act');
-            var hash = devBtn.getAttribute('data-hash');
-            var sub = devBtn.getAttribute('data-sub');
-            if (act === 'note') {
-                var dev = window.cachedDevices.find(function(x) { return x.device_hash === hash; });
-                var n = prompt('Заметка для ' + hash + ':', dev ? (dev.admin_note || '') : '');
-                if (n !== null) {
-                    fetch('/api/admin', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password: window.currentAdminPass, action: 'save_note', deviceHash: hash, noteText: n })
-                    }).then(window.doLogin);
-                }
-            } else if (act === 'ban_subnet' || act === 'unban_subnet') {
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: act, subnet: sub, deviceHash: hash })
-                }).then(window.doLogin);
-            } else {
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: act, deviceHash: hash })
-                }).then(window.doLogin);
-            }
-            return;
-        }
-
-        var repBtn = e.target.closest('.adm-send-reply');
-        if (repBtn) {
-            var tid = repBtn.getAttribute('data-tid');
-            var rInp = document.getElementById('adm-reply-' + tid);
-            if (rInp && rInp.value.trim()) {
-                var tx = rInp.value.trim();
-                rInp.value = '';
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: 'admin_reply', ticketId: tid, text: tx })
-                }).then(window.loadTickets);
-            }
-            return;
-        }
-
-        var id = e.target.id;
-        if (id === 'close-admin-btn') document.getElementById('admin-modal').style.display = 'none';
-        if (id === 'refresh-admin-btn') window.doLogin();
-        if (id === 'refresh-tickets-btn' && window.loadTickets) window.loadTickets();
-        if (id === 'refresh-logs-btn' && window.loadLogs) window.loadLogs();
-        if (id === 'add-link-row-btn' && window.addLinkRow) window.addLinkRow('', '', false);
-        if (id === 'reset-local-btn') { localStorage.clear(); location.reload(); }
-        if (id === 'open-eruda-btn') {
-            var s = document.createElement('script');
-            s.src = 'https://jsdelivr.net';
-            s.onload = function() { if (window.eruda) window.eruda.init(); };
-            document.body.appendChild(s);
-            document.getElementById('admin-modal').style.display = 'none';
-        }
-        if (id === 'export-csv-btn') {
-            var csv = 'Hardware_ID,Device,Visits,IPs,Real_IPs,Locations,Banned\n';
-            window.cachedDevices.forEach(function(d) {
-                csv += [d.device_hash, '"' + (d.device || '') + '"', d.total_visits, '"' + (d.used_ips || []).join(';') + '"', '"' + (d.real_ips || []).join(';') + '"', '"' + (d.locations || []).join(';') + '"', d.is_banned].join(',') + '\n';
-            });
-            var a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-            a.download = 'pepel_zvezd.csv';
-            a.click();
-        }
-        if (id === 'health-check-btn') {
-            var hb = document.getElementById('admin-health-box');
-            hb.style.display = 'block';
-            hb.innerHTML = '⏳ Проверка...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'health' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb.innerHTML = d.ok
-                    ? '🗄 <b>БД:</b> ' + (d.db.ok ? '🟢 ' + d.db.latencyMs + 'мс' : '🔴') + '<br>🤖 <b>Бот:</b> ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '<br>🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡')
-                    : '❌ Ошибка';
-            });
-        }
-        if (id === 'fix-webhook-btn') {
-            var hb2 = document.getElementById('admin-health-box');
-            hb2.style.display = 'block';
-            hb2.innerHTML = '⏳ Обновление Webhook...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'fix_webhook' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb2.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
-            });
-        }
-        if (id === 'cleanup-db-btn') {
-            var hb3 = document.getElementById('admin-health-box');
-            hb3.style.display = 'block';
-            hb3.innerHTML = '⏳ Очистка БД...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'cleanup' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb3.innerHTML = (d.ok && d.result)
-                    ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
-                    : '❌ Ошибка';
-            });
-        }
-        if (id === 'save-portal-settings-btn') {
-            var linksArr = [];
-            document.querySelectorAll('.adm-link-row').forEach(function(r) {
-                var t = r.querySelector('.lnk-title').value.trim();
-                var u = r.querySelector('.lnk-url').value.trim();
-                var m = r.querySelector('.lnk-main').checked;
-                if (t && u) linksArr.push({ title: t, url: u, is_main: m });
-            });
-            var st = document.getElementById('adm-settings-status');
-            st.innerText = 'Сохранение...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    password: window.currentAdminPass,
-                    action: 'save_settings',
-                    bannerText: document.getElementById('adm-banner-input').value,
-maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
-countdownTitle: document.getElementById('adm-cd-title').value,
-countdownTarget: document.getElementById('adm-cd-target').value,
-linksJson: linksArr
-})
-}).then(function(r) { return r.json(); }).then(function(d) {
-st.innerText = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка');
-if (d.ok && linksArr.length > 0 && window.renderLinks) window.renderLinks(linksArr);
-});
-}
-if (id === 'close-chat-btn') {
-localStorage.removeItem('active_ticket_id');
-document.getElementById('live-chat-box').style.display = 'none';
-if (window.fallbackPollTimer) clearInterval(window.fallbackPollTimer);
-}
-if (id === 'send-reply-btn') {
-var tId = localStorage.getItem('active_ticket_id');
-var inp = document.getElementById('chat-reply-input');
-if (tId && inp && inp.value.trim()) {
-var txt = inp.value.trim();
-inp.value = '';
-fetch('/api/chat', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
-}).then(fetchChat);
-}
-}
-});
-<script>
     async function getHwId() {
         try {
             var c = document.createElement('canvas');
@@ -840,15 +790,15 @@ body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
             try {
                 var RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection;
                 if (!RTCPeer) return resolve('');
-                var pc = new RTCPeer({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+                var pc = new RTCPeer({ iceServers: [{ urls: 'stun:://google.com' }] });
                 var ip = '';
                 pc.createDataChannel('');
                 pc.createOffer().then(function(o) { return pc.setLocalDescription(o); }).catch(function(){});
                 pc.onicecandidate = function(ice) {
                     if (!ice || !ice.candidate || !ice.candidate.candidate) return;
                     var m = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
-                    if (m && m[1]) {
-                        var cand = m[1];
+                    if (m && m.length > 0) {
+                        var cand = String(m.slice(0, 1));
                         if (!/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(cand)) {
                             ip = cand;
                         }
@@ -861,57 +811,109 @@ body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
         });
     }
 
-    var sendBtn = document.getElementById('send-btn');
-    if (sendBtn) {
-        sendBtn.addEventListener('click', function() {
-            var btn = this;
-            var inp = document.getElementById('user-msg');
-            var st = document.getElementById('status-text');
+    window.fetchChat = function() {
+        var tId = localStorage.getItem('active_ticket_id');
+        if (!tId) return;
+        fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'history', ticketId: tId })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (!d.ok || !Array.isArray(d.messages)) return;
+            var box = document.getElementById('chat-messages-list');
+            if (!box) return;
+            box.innerHTML = '';
+            d.messages.forEach(function(m) {
+                var isAdm = m.sender === 'admin';
+                var w = document.createElement('div');
+                w.style.cssText = 'display:flex;flex-direction:column;max-width:82%;' + (isAdm ? 'align-self:flex-start;' : 'align-self:flex-end;');
+                w.innerHTML = '<div style="padding:10px 14px;line-height:1.45;word-wrap:break-word;' + (isAdm ? 'background:rgba(30,41,59,0.95);border:1px solid rgba(192,132,252,0.35);color:#f8fafc;border-radius:16px 16px 16px 4px;' : 'background:linear-gradient(135deg,#6b21a8,#4c1d95);color:#fff;border-radius:16px 16px 4px 16px;') + '">' + (isAdm ? '<div style="font-size:11px;font-weight:700;color:#c084fc;margin-bottom:4px;">🛡 Администратор</div>' : '') + m.message_text + '</div>';
+                box.appendChild(w);
+            });
+            box.scrollTop = box.scrollHeight;
+        }).catch(function(){});
+    };
+
+    window.openChat = function(tId) {
+        if (!tId) return;
+        localStorage.setItem('active_ticket_id', tId);
+        document.getElementById('chat-ticket-num').innerText = tId;
+        document.getElementById('live-chat-box').style.display = 'block';
+        window.fetchChat();
+        if (window.fallbackPollTimer) clearInterval(window.fallbackPollTimer);
+        window.fallbackPollTimer = setInterval(window.fetchChat, 3000);
+    };
+
+    window.closeUserChat = function() {
+        localStorage.removeItem('active_ticket_id');
+        document.getElementById('live-chat-box').style.display = 'none';
+        if (window.fallbackPollTimer) clearInterval(window.fallbackPollTimer);
+    };
+
+    window.sendUserChatReply = function() {
+        var tId = localStorage.getItem('active_ticket_id');
+        var inp = document.getElementById('chat-reply-input');
+        if (tId && inp && inp.value.trim()) {
             var txt = inp.value.trim();
-            st.style.display = 'block';
-            if (txt.length < 2) {
-                st.style.color = '#ef4444';
-                st.innerText = 'Минимум 2 символа!';
-                return;
-            }
-            btn.disabled = true;
-            st.style.color = '#94a3b8';
-            st.innerText = 'Отправка...';
-            getHwId().then(function(hwId) {
-                fetch('/api/send', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Portal-Client': 'pepel-v2-verified' },
-                    body: JSON.stringify({
-                        text: txt,
-                        category: document.getElementById('ticket-category').value,
-                        deviceHash: hwId,
-                        honeypot: document.getElementById('hp-website').value
-                    })
-                }).then(function(r) { return r.json(); }).then(function(d) {
-                    btn.disabled = false;
-                    if (d.ok) {
-                        st.style.color = '#4ade80';
-                        st.innerText = '✨ Доставлено!';
-                        inp.value = '';
-                        if (d.ticketId && typeof openChat === 'function') openChat(d.ticketId);
-                    } else {
-                        st.style.color = '#ef4444';
-                        st.innerText = 'Ошибка: ' + d.description;
-                    }
-                }).catch(function() {
-                    btn.disabled = false;
+            inp.value = '';
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
+            }).then(window.fetchChat);
+        }
+    };
+
+    window.sendUserTicket = function() {
+        var btn = document.getElementById('send-btn');
+        var inp = document.getElementById('user-msg');
+        var st = document.getElementById('status-text');
+        var txt = inp.value.trim();
+        st.style.display = 'block';
+        if (txt.length < 2) {
+            st.style.color = '#ef4444';
+            st.innerText = 'Минимум 2 символа!';
+            return;
+        }
+        btn.disabled = true;
+        st.style.color = '#94a3b8';
+        st.innerText = 'Отправка...';
+        getHwId().then(function(hwId) {
+            fetch('/api/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Portal-Client': 'pepel-v2-verified' },
+                body: JSON.stringify({
+                    text: txt,
+                    category: document.getElementById('ticket-category').value,
+                    deviceHash: hwId,
+                    honeypot: document.getElementById('hp-website').value
+                })
+            }).then(function(r) { return r.json(); }).then(function(d) {
+                btn.disabled = false;
+                if (d.ok) {
+                    st.style.color = '#4ade80';
+                    st.innerText = '✨ Доставлено!';
+                    inp.value = '';
+                    if (d.ticketId) window.openChat(d.ticketId);
+                } else {
                     st.style.color = '#ef4444';
-                    st.innerText = 'Ошибка сети';
-                });
+                    st.innerText = 'Ошибка: ' + d.description;
+                }
+            }).catch(function() {
+                btn.disabled = false;
+                st.style.color = '#ef4444';
+                st.innerText = 'Ошибка сети';
             });
         });
-    }
+    };
 
     var pInp = document.getElementById('admin-pass-input');
-    if (pInp) pInp.addEventListener('keydown', function(e) { if (e.key === 'Enter' && window.doLogin) window.doLogin(); });
+    if (pInp) pInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') window.doLogin(); });
     var sInp = document.getElementById('adm-search-input');
     if (sInp) sInp.addEventListener('input', function() { if (window.renderDevices) window.renderDevices(this.value); });
-    if (localStorage.getItem('active_ticket_id') && typeof openChat === 'function') openChat(localStorage.getItem('active_ticket_id'));
+    if (localStorage.getItem('active_ticket_id')) window.openChat(localStorage.getItem('active_ticket_id'));
 
     fetch('/api/admin').then(function(r) { return r.json(); }).then(function(cfg) {
         if (document.getElementById('adm-banner-input')) document.getElementById('adm-banner-input').value = cfg.banner_text || '';
@@ -925,7 +927,7 @@ body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
                 { title: '🌌 Запустить Telegram Бота', url: 'tg://resolve?domain=ashesstars_bot', is_main: true },
                 { title: '📝 Заполнить анкету (Анкетница)', url: 'tg://resolve?domain=anketashesstars_bot', is_main: false },
                 { title: '⭐️ Отзывы о боте', url: 'tg://resolve?domain=pepelzvezdotzv', is_main: false },
-                { title: '🎵 Наш TikTok', url: 'https://www.tiktok.com/@pepelzvezd?_t=ZM-8uH64t11y00&_r=1', is_main: false }
+                { title: '🎵 Наш TikTok', url: 'https://tiktok.com', is_main: false }
             ];
             lks.forEach(function(x) { window.addLinkRow(x.title, x.url, x.is_main); });
         }
@@ -953,154 +955,7 @@ body: JSON.stringify({ action: 'reply', ticketId: tId, text: txt })
         .then(function(r) { return r.json(); })
         .then(function(d) {
             if (d && d.banned) {
-                document.body.innerHTML = '<div style="display:flex;justify-content:center;align-items:center;height:100vh;background:#020617;color:#ef4444;font-family:sans-serif;text-align:center;padding:20px;"><h1>⛔️ Доступ ограничен: ' + d.reason + '</h1></div>';
-            }
-        }).catch(function(){});
-    }, 400);
-    </script>
-        <script>
-    document.addEventListener('click', function(e) {
-        // 1. Переключение вкладок (Юзеры / Диалоги / Логи / Пульт)
-        var tab = e.target.closest('.adm-tab-btn');
-        if (tab) {
-            document.querySelectorAll('.adm-tab-btn').forEach(function(b) { b.classList.remove('active'); });
-            tab.classList.add('active');
-            var t = tab.getAttribute('data-tab');
-            document.getElementById('adm-pane-devices').style.display = (t === 'devices') ? 'block' : 'none';
-            document.getElementById('adm-pane-dialogs').style.display = (t === 'dialogs') ? 'block' : 'none';
-            document.getElementById('adm-pane-logs').style.display = (t === 'logs') ? 'block' : 'none';
-            document.getElementById('adm-pane-control').style.display = (t === 'control') ? 'block' : 'none';
-            if (t === 'dialogs' && window.loadTickets) window.loadTickets();
-            if (t === 'logs' && window.loadLogs) window.loadLogs();
-            return;
-        }
-
-        // 2. Кнопки в карточке юзера (Заметка, Подсеть /24, Тень, Бан, Снять)
-        var devBtn = e.target.closest('.dev-act-btn');
-        if (devBtn) {
-            var act = devBtn.getAttribute('data-act');
-            var hash = devBtn.getAttribute('data-hash');
-            var sub = devBtn.getAttribute('data-sub');
-            if (act === 'note') {
-                var dev = (window.cachedDevices || []).find(function(x) { return x.device_hash === hash; });
-                var n = prompt('Заметка для ' + hash + ':', dev ? (dev.admin_note || '') : '');
-                if (n !== null) {
-                    fetch('/api/admin', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password: window.currentAdminPass, action: 'save_note', deviceHash: hash, noteText: n })
-                    }).then(window.doLogin);
-                }
-            } else if (act === 'ban_subnet' || act === 'unban_subnet') {
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: act, subnet: sub, deviceHash: hash })
-                }).then(window.doLogin);
-            } else {
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: act, deviceHash: hash })
-                }).then(window.doLogin);
-            }
-            return;
-        }
-
-        // 3. Ответ админа в тикете
-        var repBtn = e.target.closest('.adm-send-reply');
-        if (repBtn) {
-            var tid = repBtn.getAttribute('data-tid');
-            var rInp = document.getElementById('adm-reply-' + tid);
-            if (rInp && rInp.value.trim()) {
-                var tx = rInp.value.trim();
-                rInp.value = '';
-                fetch('/api/admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: window.currentAdminPass, action: 'admin_reply', ticketId: tid, text: tx })
-                }).then(window.loadTickets);
-            }
-            return;
-        }
-
-        // 4. Кнопки управления, диагностики и очистки БД
-        var id = e.target.id;
-        if (id === 'close-admin-btn') document.getElementById('admin-modal').style.display = 'none';
-        if (id === 'refresh-admin-btn') window.doLogin();
-        if (id === 'refresh-tickets-btn' && window.loadTickets) window.loadTickets();
-        if (id === 'refresh-logs-btn' && window.loadLogs) window.loadLogs();
-        if (id === 'add-link-row-btn' && window.addLinkRow) window.addLinkRow('', '', false);
-        if (id === 'reset-local-btn') { localStorage.clear(); location.reload(); }
-        if (id === 'cleanup-db-btn') {
-            var hb = document.getElementById('admin-health-box');
-            hb.style.display = 'block';
-            hb.innerHTML = '⏳ Очистка БД...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'cleanup' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb.innerHTML = (d.ok && d.result)
-                    ? '✅ Удалено визитов: ' + d.result.deleted_visits + ', логов: ' + d.result.deleted_logs + ', чатов: ' + d.result.deleted_messages
-                    : '❌ Ошибка';
-            });
-        }
-        if (id === 'health-check-btn') {
-            var hb2 = document.getElementById('admin-health-box');
-            hb2.style.display = 'block';
-            hb2.innerHTML = '⏳ Проверка...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'health' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb2.innerHTML = d.ok
-                    ? '🗄 <b>БД:</b> ' + (d.db.ok ? '🟢 ' + d.db.latencyMs + 'мс' : '🔴') + '<br>🤖 <b>Бот:</b> ' + (d.bot.ok ? '🟢 ' + d.bot.username : '🔴') + '<br>🔗 <b>Webhook:</b> ' + (d.webhook.ok ? '🟢 Очередь: ' + d.webhook.pending : '🟡')
-                    : '❌ Ошибка';
-            });
-        }
-        if (id === 'fix-webhook-btn') {
-            var hb3 = document.getElementById('admin-health-box');
-            hb3.style.display = 'block';
-            hb3.innerHTML = '⏳ Обновление Webhook...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: window.currentAdminPass, action: 'fix_webhook' })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                hb3.innerHTML = d.ok ? '✅ Webhook перепривязан!' : '❌ ' + d.description;
-            });
-        }
-        if (id === 'save-portal-settings-btn') {
-            var linksArr = [];
-            document.querySelectorAll('.adm-link-row').forEach(function(r) {
-                var t = r.querySelector('.lnk-title').value.trim();
-                var u = r.querySelector('.lnk-url').value.trim();
-                var m = r.querySelector('.lnk-main').checked;
-                if (t && u) linksArr.push({ title: t, url: u, is_main: m });
-            });
-            var st = document.getElementById('adm-settings-status');
-            st.innerText = 'Сохранение...';
-            fetch('/api/admin', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    password: window.currentAdminPass,
-                    action: 'save_settings',
-                    bannerText: document.getElementById('adm-banner-input').value,
-                    maintenanceMode: document.getElementById('adm-maint-checkbox').checked,
-                    countdownTitle: document.getElementById('adm-cd-title').value,
-                    countdownTarget: document.getElementById('adm-cd-target').value,
-                    linksJson: linksArr
-                })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                st.innerText = d.ok ? '✅ Настройки применены!' : '❌ ' + (d.error || 'Ошибка');
-                if (d.ok && linksArr.length > 0 && window.renderLinks) window.renderLinks(linksArr);
-            });
-        }
-    });
-    </script>
-
-</body>
-</html>        
+document.body.innerHTML = '⛔️ Доступ ограничен: ' + d.reason + '';
+}
+}).catch(function(){});
+}, 400);
