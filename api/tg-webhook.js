@@ -58,8 +58,7 @@ export default async function handler(req, res) {
 
         try {
             const ticketId = Math.floor(1000000 + Math.random() * 9000000);
-            // ИМЕННО ТУТ МЕНЯЕТСЯ НАЗВАНИЕ ТЕМЫ ДЛЯ ТЕЛЕГРАММА: просто #1234567
-            const topicTitle = `#${ticketId}`;
+            const topicTitle = `#${ticketId}`; // Просто номер для Telegram
             const safeText = escapeHTML(rawText.slice(0, 1000));
 
             const topicRes = await tgCall(token, 'createForumTopic', {
@@ -74,13 +73,15 @@ export default async function handler(req, res) {
 
             const newThreadId = topicRes.result.message_thread_id;
 
+            // Отправляем сообщение в группу БЕЗ ID пользователя
             await tgCall(token, 'sendMessage', {
                 chat_id: TG_CHAT_ID.trim(),
                 message_thread_id: newThreadId,
-                text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n👤 <b>От:</b> ${escapeHTML(msg.from.first_name || 'Юзер')} (ID: <code>${msg.from.id}</code>)\n\n${safeText}`,
+                text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n\n${safeText}`,
                 parse_mode: 'HTML'
             });
 
+            // Сохраняем в базу с скрытым tg_ID для дальнейшей отправки ответов
             const initChatPayload = JSON.stringify({
                 ticket_id: String(ticketId),
                 thread_id: newThreadId,
@@ -101,6 +102,7 @@ export default async function handler(req, res) {
                 }
             }, initChatPayload);
 
+            // Отправляем подтверждение пользователю в ЛС
             await tgCall(token, 'sendMessage', {
                 chat_id: chatId,
                 text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
@@ -131,6 +133,7 @@ export default async function handler(req, res) {
         });
         const ticketInfo = (Array.isArray(findRes.data) && findRes.data.length > 0) ? findRes.data[0] : null;
 
+        // --- КОМАНДА /delete_chat ---
         if (lowerText.startsWith('/delete_chat') || lowerText.startsWith('/delete chat')) {
             if (ticketInfo && ticketInfo.ticket_id) {
                 await httpsRequest({
@@ -150,13 +153,13 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
+        // --- КОМАНДА /ban ---
         if (lowerText.startsWith('/ban')) {
             if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
                 return res.status(200).json({ ok: true });
             }
             
-            // Запрещаем банить по Telegram ID
             if (String(ticketInfo.device_hash).startsWith('tg_')) {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Это сообщение из Telegram. Бан по Hardware ID недоступен.' });
                 return res.status(200).json({ ok: true });
@@ -184,6 +187,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
+        // --- КОМАНДА /mute ---
         if (lowerText.startsWith('/mute')) {
             if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
@@ -227,8 +231,10 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
+        // Игнорируем другие команды
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
+        // --- ОБЫЧНЫЙ ОТВЕТ АДМИНА ---
         if (ticketInfo && ticketInfo.ticket_id) {
             const payload = JSON.stringify({
                 ticket_id: ticketInfo.ticket_id,
@@ -248,7 +254,7 @@ export default async function handler(req, res) {
                 }
             }, payload);
 
-            // Отправляем ответ пользователю в ЛС
+            // Отправляем ответ пользователю в ЛС (если тикет из Telegram)
             if (ticketInfo.device_hash && String(ticketInfo.device_hash).startsWith('tg_')) {
                 const tgUserId = String(ticketInfo.device_hash).replace('tg_', '');
                 await tgCall(token, 'sendMessage', {
