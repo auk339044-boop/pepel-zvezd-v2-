@@ -284,12 +284,16 @@ export default async function handler(req, res) {
         }
 
         if (action === 'save_settings') {
+            const finalCountdownTarget = (countdownTarget && String(countdownTarget).trim() !== '') 
+                ? String(countdownTarget).trim() 
+                : null;
+
             const setPayload = JSON.stringify({
                 id: 1,
                 banner_text: String(bannerText || '').trim().slice(0, 300),
                 maintenance_mode: Boolean(maintenanceMode),
                 countdown_title: String(countdownTitle || '').trim().slice(0, 100),
-                countdown_target: String(countdownTarget || '').trim().slice(0, 50),
+                countdown_target: finalCountdownTarget,
                 links_json: Array.isArray(linksJson) ? linksJson : null
             });
             const sRes = await httpsRequest({
