@@ -11,7 +11,6 @@ function tgCall(token, method, payload) {
 }
 
 export default async function handler(req, res) {
-    // 1. Проверка секретного токена
     const secret = process.env.TG_WEBHOOK_SECRET;
     if (secret) {
         const incomingSecret = req.headers['x-telegram-bot-api-secret-token'];
@@ -30,7 +29,6 @@ export default async function handler(req, res) {
     const update = req.body || {};
     const msg = update.message || update.edited_message;
 
-    // Игнорируем пустые сообщения и сообщения от других ботов
     if (!msg || !msg.text || (msg.from && msg.from.is_bot)) {
         return res.status(200).json({ ok: true });
     }
@@ -58,7 +56,7 @@ export default async function handler(req, res) {
 
         try {
             const ticketId = Math.floor(1000000 + Math.random() * 9000000);
-            const topicTitle = `#${ticketId}`; // Просто номер для Telegram
+            const topicTitle = `#${ticketId}`;
             const safeText = escapeHTML(rawText.slice(0, 1000));
 
             const topicRes = await tgCall(token, 'createForumTopic', {
@@ -73,7 +71,6 @@ export default async function handler(req, res) {
 
             const newThreadId = topicRes.result.message_thread_id;
 
-            // Отправляем сообщение в группу БЕЗ ID пользователя
             await tgCall(token, 'sendMessage', {
                 chat_id: TG_CHAT_ID.trim(),
                 message_thread_id: newThreadId,
@@ -81,7 +78,6 @@ export default async function handler(req, res) {
                 parse_mode: 'HTML'
             });
 
-            // Сохраняем в базу с скрытым tg_ID для дальнейшей отправки ответов
             const initChatPayload = JSON.stringify({
                 ticket_id: String(ticketId),
                 thread_id: newThreadId,
@@ -102,7 +98,6 @@ export default async function handler(req, res) {
                 }
             }, initChatPayload);
 
-            // Отправляем подтверждение пользователю в ЛС
             await tgCall(token, 'sendMessage', {
                 chat_id: chatId,
                 text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
@@ -125,24 +120,29 @@ export default async function handler(req, res) {
     }
 
     try {
+        // Ищем тикет по ID ветки
         const findRes = await httpsRequest({
             hostname, port: 443,
             path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
             method: 'GET', family: 4,
             headers: { 'apikey': apiKey }
         });
-        const ticketInfo = (Array.isArray(findRes.data) && findRes.data.length > 0) ? findRes.data[0] : null;
+        
+        // Если тикет не найден, выходим (команды в пустую ветку)
+        if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
+            return res.status(200).json({ ok: true });
+        }
+        
+        const ticketInfo = findRes.data[0];
 
         // --- КОМАНДА /delete_chat ---
         if (lowerText.startsWith('/delete_chat') || lowerText.startsWith('/delete chat')) {
-            if (ticketInfo && ticketInfo.ticket_id) {
-                await httpsRequest({
-                    hostname, port: 443,
-                    path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(ticketInfo.ticket_id)}`,
-                    method: 'DELETE', family: 4,
-                    headers: { 'apikey': apiKey }
-                });
-            }
+            await httpsRequest({
+                hostname, port: 443,
+                path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(ticketInfo.ticket_id)}`,
+                method: 'DELETE', family: 4,
+                headers: { 'apikey': apiKey }
+            });
             await tgCall(token, 'sendMessage', {
                 chat_id: chatId, message_thread_id: threadId,
                 text: '🗑 <b>История диалога удалена из базы данных.</b> Тема закрывается...',
@@ -155,7 +155,7 @@ export default async function handler(req, res) {
 
         // --- КОМАНДА /ban ---
         if (lowerText.startsWith('/ban')) {
-            if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
+            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
                 return res.status(200).json({ ok: true });
             }
@@ -189,7 +189,7 @@ export default async function handler(req, res) {
 
         // --- КОМАНДА /mute ---
         if (lowerText.startsWith('/mute')) {
-            if (!ticketInfo || !ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
+            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
                 await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
                 return res.status(200).json({ ok: true });
             }
@@ -231,7 +231,6 @@ export default async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
-        // Игнорируем другие команды
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
         // --- ОБЫЧНЫЙ ОТВЕТ АДМИНА ---
