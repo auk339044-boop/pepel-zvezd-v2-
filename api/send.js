@@ -1,44 +1,18 @@
-import https from 'https';
+import { httpsRequest, escapeHTML } from './_utils.js';
 
 const rateLimitMap = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 2;
 const MIN_INTERVAL_MS = 20 * 1000;
-const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10 });
-
 let lastMessageText = '';
-
-function httpsRequest(options, payloadStr = null) {
-    return new Promise((resolve, reject) => {
-        const req = https.request({ ...options, agent: keepAliveAgent }, (res) => {
-            let data = '';
-            res.on('data', (chunk) => { data += chunk; });
-            res.on('end', () => {
-                try {
-                    resolve({ status: res.statusCode, data: data ? JSON.parse(data) : {} });
-                } catch (e) {
-                    resolve({ status: res.statusCode, data: {} });
-                }
-            });
-        });
-        req.on('error', (err) => reject(err));
-        if (payloadStr) req.write(payloadStr);
-        req.end();
-    });
-}
 
 function tgRequest(token, method, payload) {
     const postData = JSON.stringify(payload);
     return httpsRequest({
-        hostname: 'api.telegram.org',
-        port: 443,
+        hostname: 'api.telegram.org', port: 443,
         path: `/bot${token}/${method}`,
-        method: 'POST',
-        family: 4,
-        headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(postData)
-        }
+        method: 'POST', family: 4,
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(postData) }
     }, postData).then(r => r.data);
 }
 
@@ -47,20 +21,15 @@ async function checkDeviceBan(supabaseUrl, supabaseKey, deviceHash) {
     try {
         const baseOrigin = new URL(supabaseUrl.trim()).origin;
         const cleanHash = String(deviceHash).trim();
-        const path = `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at,is_shadow`;
         const res = await httpsRequest({
-            hostname: new URL(baseOrigin).hostname,
-            port: 443,
-            path: path,
-            method: 'GET',
-            family: 4,
+            hostname: new URL(baseOrigin).hostname, port: 443,
+            path: `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(cleanHash)}&select=reason,expires_at,is_shadow`,
+            method: 'GET', family: 4,
             headers: { 'apikey': supabaseKey.trim() }
         });
         if (Array.isArray(res.data) && res.data.length > 0) {
             const first = res.data.shift();
-            if (first.expires_at && new Date(first.expires_at) <= new Date()) {
-                return null;
-            }
+            if (first.expires_at && new Date(first.expires_at) <= new Date()) return null;
             return { reason: first.reason || 'Доступ ограничен', isShadow: Boolean(first.is_shadow) };
         }
     } catch (e) {}
@@ -73,16 +42,12 @@ async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason
         const baseOrigin = new URL(supabaseUrl.trim()).origin;
         const payload = JSON.stringify({
             device_hash: String(deviceHash).trim(),
-            reason: reason,
-            expires_at: null,
-            is_shadow: false
+            reason, expires_at: null, is_shadow: false
         });
         await httpsRequest({
-            hostname: new URL(baseOrigin).hostname,
-            port: 443,
+            hostname: new URL(baseOrigin).hostname, port: 443,
             path: '/rest/v1/banned_devices?on_conflict=device_hash',
-            method: 'POST',
-            family: 4,
+            method: 'POST', family: 4,
             headers: {
                 'Content-Type': 'application/json',
                 'apikey': supabaseKey.trim(),
@@ -93,15 +58,8 @@ async function banDeviceImmediately(supabaseUrl, supabaseKey, deviceHash, reason
     } catch (e) {}
 }
 
-function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, tag => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-    }[tag]));
-}
 export default async function handler(req, res) {
-    if (req.method !== 'POST') {
-        return res.status(405).json({ ok: false, description: 'Method not allowed' });
-    }
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, description: 'Method not allowed' });
 
     const origin = req.headers.origin || '';
     const clientSig = req.headers['x-portal-client'] || '';
@@ -114,7 +72,6 @@ export default async function handler(req, res) {
     const now = Date.now();
 
     if (rateLimitMap.size > 1000) rateLimitMap.clear();
-
     const userRecord = rateLimitMap.get(clientIp) || { count: 0, firstRequestTime: now, lastRequestTime: 0 };
     if (now - userRecord.lastRequestTime < MIN_INTERVAL_MS) {
         return res.status(429).json({ ok: false, description: 'Слишком частые запросы. Подождите 20 секунд.' });
@@ -137,36 +94,28 @@ export default async function handler(req, res) {
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-    if (!TG_BOT_TOKEN || !TG_CHAT_ID) {
-        return res.status(500).json({ ok: false, description: 'Ошибка конфигурации сервера' });
-    }
+    if (!TG_BOT_TOKEN || !TG_CHAT_ID) return res.status(500).json({ ok: false, description: 'Ошибка конфигурации' });
 
     const { text, category, deviceHash, honeypot } = req.body || {};
-
     if (honeypot && String(honeypot).trim().length > 0) {
-        await banDeviceImmediately(SUPABASE_URL, SUPABASE_KEY, deviceHash, 'Авто-бан: сработала Honeypot-ловушка');
+        await banDeviceImmediately(SUPABASE_URL, SUPABASE_KEY, deviceHash, 'Авто-бан: Honeypot');
         return res.status(200).json({ ok: true });
     }
 
     const banInfo = await checkDeviceBan(SUPABASE_URL, SUPABASE_KEY, deviceHash);
     if (banInfo) {
-        if (banInfo.isShadow) {
-            return res.status(200).json({ ok: true, ticketId: String(Math.floor(1000000 + Math.random() * 9000000)) });
-        }
+        if (banInfo.isShadow) return res.status(200).json({ ok: true, ticketId: String(Math.floor(1000000 + Math.random() * 9000000)) });
         return res.status(403).json({ ok: false, description: `⛔️ Доступ ограничен (${banInfo.reason})` });
     }
 
-    // Проверка блокировки подсети (/24 Subnet Ban)
     if (SUPABASE_URL && SUPABASE_KEY && clientIp && clientIp.includes('.')) {
         try {
             const clientSubnet = clientIp.split('.').slice(0, 3).join('.') + '.0/24';
             const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
             const subRes = await httpsRequest({
-                hostname: new URL(baseOrigin).hostname,
-                port: 443,
+                hostname: new URL(baseOrigin).hostname, port: 443,
                 path: `/rest/v1/banned_subnets?subnet=eq.${encodeURIComponent(clientSubnet)}&select=reason`,
-                method: 'GET',
-                family: 4,
+                method: 'GET', family: 4,
                 headers: { 'apikey': SUPABASE_KEY.trim() }
             });
             if (Array.isArray(subRes.data) && subRes.data.length > 0) {
@@ -178,29 +127,19 @@ export default async function handler(req, res) {
     if (!text || typeof text !== 'string' || text.trim().length < 2) {
         return res.status(400).json({ ok: false, description: 'Сообщение слишком короткое' });
     }
-
     const cleanText = text.trim();
-    if (cleanText === lastMessageText) {
-        return res.status(400).json({ ok: false, description: 'Дубликат сообщения отклонен' });
-    }
+    if (cleanText === lastMessageText) return res.status(400).json({ ok: false, description: 'Дубликат сообщения отклонен' });
 
     try {
         const ticketId = Math.floor(1000000 + Math.random() * 9000000);
         const isAdminCall = category === 'admin';
         const tagPrefix = isAdminCall ? 'админ' : 'отзыв';
         const categoryLabel = isAdminCall ? '🚨 Вызов админа' : '⭐️ Отзыв';
-        
         const topicTitle = `#${tagPrefix}_${ticketId}`;
         const safeText = escapeHTML(cleanText.slice(0, 1000));
 
-        const topicRes = await tgRequest(TG_BOT_TOKEN, 'createForumTopic', {
-            chat_id: TG_CHAT_ID.trim(),
-            name: topicTitle
-        });
-
-        if (!topicRes.ok) {
-            return res.status(200).json(topicRes);
-        }
+        const topicRes = await tgRequest(TG_BOT_TOKEN, 'createForumTopic', { chat_id: TG_CHAT_ID.trim(), name: topicTitle });
+        if (!topicRes.ok) return res.status(200).json(topicRes);
 
         const threadId = topicRes.result.message_thread_id;
         const msgRes = await tgRequest(TG_BOT_TOKEN, 'sendMessage', {
@@ -212,7 +151,6 @@ export default async function handler(req, res) {
 
         if (msgRes.ok) {
             lastMessageText = cleanText;
-
             if (SUPABASE_URL && SUPABASE_KEY) {
                 const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
                 const initChatPayload = JSON.stringify({
@@ -223,11 +161,9 @@ export default async function handler(req, res) {
                     device_hash: deviceHash || null
                 });
                 await httpsRequest({
-                    hostname: new URL(baseOrigin).hostname,
-                    port: 443,
+                    hostname: new URL(baseOrigin).hostname, port: 443,
                     path: '/rest/v1/ticket_messages',
-                    method: 'POST',
-                    family: 4,
+                    method: 'POST', family: 4,
                     headers: {
                         'Content-Type': 'application/json',
                         'apikey': SUPABASE_KEY.trim(),
@@ -236,27 +172,15 @@ export default async function handler(req, res) {
                     }
                 }, initChatPayload).catch(() => {});
             }
-
             if (OWNER_TG_ID) {
                 const country = req.headers['x-vercel-ip-country'] || '??';
                 const city = decodeURIComponent(req.headers['x-vercel-ip-city'] || '??');
                 const hwInfo = deviceHash ? `<code>${escapeHTML(deviceHash)}</code>` : 'Не определен';
-                
-                const secretLog = `🛡 <b>Тех-досье по тикету ${topicTitle}</b>\n` +
-                                  `🖥 <b>Hardware ID:</b> ${hwInfo}\n` +
-                                  `🌍 <b>Локация:</b> ${country}, ${city}\n` +
-                                  `🌐 <b>IP:</b> <code>${clientIp}</code>`;
-                                  
-                await tgRequest(TG_BOT_TOKEN, 'sendMessage', {
-                    chat_id: OWNER_TG_ID.trim(),
-                    text: secretLog,
-                    parse_mode: 'HTML'
-                }).catch(() => {});
+                const secretLog = `🛡 <b>Тех-досье по тикету ${topicTitle}</b>\n🖥 <b>Hardware ID:</b> ${hwInfo}\n🌍 <b>Локация:</b> ${country}, ${city}\n🌐 <b>IP:</b> <code>${clientIp}</code>`;
+                await tgRequest(TG_BOT_TOKEN, 'sendMessage', { chat_id: OWNER_TG_ID.trim(), text: secretLog, parse_mode: 'HTML' }).catch(() => {});
             }
-
             return res.status(200).json({ ok: true, ticketId: String(ticketId) });
         }
-
         return res.status(200).json(msgRes);
     } catch (error) {
         return res.status(500).json({ ok: false, description: error.message });
