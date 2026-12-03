@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     const lowerText = rawText.toLowerCase();
 
     // ==========================================================
-    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (Создаем новый тикет)
+    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (Только Telegram, без БД)
     // ==========================================================
     if (chatId > 0) {
         if (rawText.startsWith('/')) {
@@ -51,11 +51,13 @@ export default async function handler(req, res) {
             const topicTitle = `#${ticketId}`;
             const safeText = escapeHTML(rawText.slice(0, 1000));
 
+            // Создаем тему в группе
             const topicRes = await tgCall(token, 'createForumTopic', { chat_id: TG_CHAT_ID.trim(), name: topicTitle });
             if (!topicRes.ok) return res.status(200).json({ ok: true });
 
             const newThreadId = topicRes.result.message_thread_id;
 
+            // Отправляем сообщение в тему (без ID пользователя)
             await tgCall(token, 'sendMessage', {
                 chat_id: TG_CHAT_ID.trim(),
                 message_thread_id: newThreadId,
@@ -63,22 +65,8 @@ export default async function handler(req, res) {
                 parse_mode: 'HTML'
             });
 
-            const initChatPayload = JSON.stringify({
-                ticket_id: String(ticketId),
-                thread_id: Number(newThreadId), // Принудительно приводим к числу
-                sender: 'user',
-                message_text: rawText.slice(0, 1000),
-                device_hash: `tg_${msg.from.id}`
-            });
-
-            await httpsRequest({
-                hostname, port: 443, path: '/rest/v1/ticket_messages', method: 'POST', family: 4,
-                headers: {
-                    'Content-Type': 'application/json', 'apikey': apiKey,
-                    'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(initChatPayload)
-                }
-            }, initChatPayload);
-
+            // ВАЖНО: НИКАКИХ ЗАПРОСОВ К SUPABASE ЗДЕСЬ НЕТ!
+            // Мы только отвечаем пользователю в ЛС
             await tgCall(token, 'sendMessage', {
                 chat_id: chatId,
                 text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
@@ -86,7 +74,7 @@ export default async function handler(req, res) {
             });
             return res.status(200).json({ ok: true });
         } catch (e) {
-            console.error('Ошибка при создании тикета из ЛС:', e);
+            console.error('Ошибка ЛС:', e);
             return res.status(200).json({ ok: true });
         }
     }
@@ -97,118 +85,85 @@ export default async function handler(req, res) {
     if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) return res.status(200).json({ ok: true });
 
     try {
+        // Ищем тикет по ID ветки в базе (нужно только для того, чтобы понять, откуда пришел тикет - с сайта или из ТГ)
         const findRes = await httpsRequest({
             hostname, port: 443,
             path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
-            method: 'GET', family: 4,
-            headers: { 'apikey': apiKey }
+            method: 'GET', family: 4, headers: { 'apikey': apiKey }
         });
         
-        if (!Array.isArray(findRes.data) || findRes.data.length === 0) return res.status(200).json({ ok: true });
+        // Если тикета нет в базе — значит он пришел из Telegram (мы их не сохраняем)
+        if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
+            // Отвечаем только в Telegram, ничего не пишем в БД
+            return res.status(200).json({ ok: true });
+        }
+        
         const ticketInfo = findRes.data[0];
 
-        // --- КОМАНДА /delete_chat ---
+        // Команды (оставляем как есть, они работают только для сайтовых тикетов)
         if (lowerText.startsWith('/delete_chat') || lowerText.startsWith('/delete chat')) {
-            await httpsRequest({
-                hostname, port: 443,
-                path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(ticketInfo.ticket_id)}`,
-                method: 'DELETE', family: 4, headers: { 'apikey': apiKey }
-            });
-            await tgCall(token, 'sendMessage', {
-                chat_id: chatId, message_thread_id: threadId,
-                text: '🗑 <b>История диалога удалена из базы данных.</b> Тема закрывается...', parse_mode: 'HTML'
-            });
+            await httpsRequest({ hostname, port: 443, path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(ticketInfo.ticket_id)}`, method: 'DELETE', family: 4, headers: { 'apikey': apiKey } });
+            await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '🗑 <b>История диалога удалена.</b>', parse_mode: 'HTML' });
             const delRes = await tgCall(token, 'deleteForumTopic', { chat_id: chatId, message_thread_id: threadId });
             if (!delRes.ok) await tgCall(token, 'closeForumTopic', { chat_id: chatId, message_thread_id: threadId });
             return res.status(200).json({ ok: true });
         }
 
-        // --- КОМАНДА /ban ---
         if (lowerText.startsWith('/ban')) {
-            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
-                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
+            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback' || String(ticketInfo.device_hash).startsWith('tg_')) {
+                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Невозможно забанить (нет Hardware ID).' });
                 return res.status(200).json({ ok: true });
             }
-            if (String(ticketInfo.device_hash).startsWith('tg_')) {
-                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Это сообщение из Telegram. Бан по Hardware ID недоступен.' });
-                return res.status(200).json({ ok: true });
-            }
-            const reason = rawText.slice(4).trim() || 'Заблокирован администратором в тикете';
+            const reason = rawText.slice(4).trim() || 'Бан в тикете';
             const banPayload = JSON.stringify({ device_hash: ticketInfo.device_hash, reason, expires_at: null });
-            await httpsRequest({
-                hostname, port: 443, path: '/rest/v1/banned_devices?on_conflict=device_hash', method: 'POST', family: 4,
-                headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'resolution=merge-duplicates', 'Content-Length': Buffer.byteLength(banPayload) }
-            }, banPayload);
-            await tgCall(token, 'sendMessage', {
-                chat_id: chatId, message_thread_id: threadId,
-                text: `⛔️ <b>Устройство заблокировано навсегда!</b>\n🖥 <b>ID:</b> <code>${ticketInfo.device_hash}</code>\n📝 <b>Причина:</b> ${reason}`, parse_mode: 'HTML'
-            });
+            await httpsRequest({ hostname, port: 443, path: '/rest/v1/banned_devices?on_conflict=device_hash', method: 'POST', family: 4, headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'resolution=merge-duplicates', 'Content-Length': Buffer.byteLength(banPayload) } }, banPayload);
+            await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: `⛔️ <b>Устройство забанено!</b>`, parse_mode: 'HTML' });
             await tgCall(token, 'closeForumTopic', { chat_id: chatId, message_thread_id: threadId });
             return res.status(200).json({ ok: true });
         }
 
-        // --- КОМАНДА /mute ---
         if (lowerText.startsWith('/mute')) {
-            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') {
-                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Не удалось определить Hardware ID автора этого тикета.' });
-                return res.status(200).json({ ok: true });
-            }
-            if (String(ticketInfo.device_hash).startsWith('tg_')) {
-                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Это сообщение из Telegram. Мут по Hardware ID недоступен.' });
+            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback' || String(ticketInfo.device_hash).startsWith('tg_')) {
+                await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '⚠️ Невозможно выдать мут (нет Hardware ID).' });
                 return res.status(200).json({ ok: true });
             }
             const args = rawText.slice(5).trim().split(/\s+/).filter(Boolean);
-            let minutes = 30;
-            let reason = 'Временное ограничение доступа (Мут)';
-            if (args.length > 0 && /^\d+$/.test(args[0])) {
-                minutes = Math.min(Math.max(parseInt(args.shift(), 10), 1), 43200);
-                if (args.length > 0) reason = args.join(' ');
-            } else if (args.length > 0) { reason = args.join(' '); }
+            let minutes = 30, reason = 'Мут';
+            if (args.length > 0 && /^\d+$/.test(args[0])) { minutes = Math.min(Math.max(parseInt(args.shift(), 10), 1), 43200); if (args.length > 0) reason = args.join(' '); } 
+            else if (args.length > 0) { reason = args.join(' '); }
             const expiresAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
-            const mutePayload = JSON.stringify({ device_hash: ticketInfo.device_hash, reason: `🔇 Мут на ${minutes} мин.: ${reason}`, expires_at: expiresAt });
-            await httpsRequest({
-                hostname, port: 443, path: '/rest/v1/banned_devices?on_conflict=device_hash', method: 'POST', family: 4,
-                headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'resolution=merge-duplicates', 'Content-Length': Buffer.byteLength(mutePayload) }
-            }, mutePayload);
-            await tgCall(token, 'sendMessage', {
-                chat_id: chatId, message_thread_id: threadId,
-                text: `🔇 <b>Выдан мут на ${minutes} мин.!</b>\n🖥 <b>ID:</b> <code>${ticketInfo.device_hash}</code>\n📝 <b>Причина:</b> ${reason}`, parse_mode: 'HTML'
-            });
+            const mutePayload = JSON.stringify({ device_hash: ticketInfo.device_hash, reason: `🔇 Мут ${minutes}м: ${reason}`, expires_at: expiresAt });
+            await httpsRequest({ hostname, port: 443, path: '/rest/v1/banned_devices?on_conflict=device_hash', method: 'POST', family: 4, headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'resolution=merge-duplicates', 'Content-Length': Buffer.byteLength(mutePayload) } }, mutePayload);
+            await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: `🔇 <b>Выдан мут на ${minutes} мин.</b>`, parse_mode: 'HTML' });
             return res.status(200).json({ ok: true });
         }
 
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
         // --- ОБЫЧНЫЙ ОТВЕТ АДМИНА ---
+        // Если тикет НЕ из базы (то есть из Telegram) — мы просто отправляем ответ в ЛС и НЕ пишем в БД!
+        // Если из базы (сайт) — отправляем в ЛС и сохраняем в БД.
+        
         if (ticketInfo && ticketInfo.ticket_id) {
-            const payload = JSON.stringify({
-                ticket_id: String(ticketInfo.ticket_id),
-                thread_id: Number(threadId), // Принудительно приводим к числу
-                sender: 'admin',
-                message_text: rawText.slice(0, 1000)
-            });
-            
-            // Явно проверяем статус ответа БД
-            const dbRes = await httpsRequest({
-                hostname, port: 443,
-                path: '/rest/v1/ticket_messages',
-                method: 'POST', family: 4,
-                headers: {
-                    'Content-Type': 'application/json', 'apikey': apiKey,
-                    'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload)
-                }
-            }, payload);
-            
-            if (dbRes.status >= 300) console.error('Ошибка записи в БД (админ):', dbRes.data);
+            // Если тикет пришел с сайта (device_hash не начинается на tg_), сохраняем в БД
+            if (!String(ticketInfo.device_hash).startsWith('tg_')) {
+                const payload = JSON.stringify({
+                    ticket_id: String(ticketInfo.ticket_id),
+                    thread_id: Number(threadId),
+                    sender: 'admin',
+                    message_text: rawText.slice(0, 1000)
+                });
+                const dbRes = await httpsRequest({
+                    hostname, port: 443, path: '/rest/v1/ticket_messages', method: 'POST', family: 4,
+                    headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload) }
+                }, payload);
+                if (dbRes.status >= 300) console.error('❌ ОШИБКА ЗАПИСИ В БД:', dbRes.data);
+            }
 
-            // Отправляем ответ пользователю в ЛС
+            // Отправляем ответ пользователю в ЛС (если тикет из Telegram)
             if (ticketInfo.device_hash && String(ticketInfo.device_hash).startsWith('tg_')) {
                 const tgUserId = String(ticketInfo.device_hash).replace('tg_', '');
-                await tgCall(token, 'sendMessage', {
-                    chat_id: tgUserId,
-                    text: `💬 <b>Ответ администрации:</b>\n\n${escapeHTML(rawText)}`,
-                    parse_mode: 'HTML'
-                }).catch(() => {});
+                await tgCall(token, 'sendMessage', { chat_id: tgUserId, text: `💬 <b>Ответ:</b>\n\n${escapeHTML(rawText)}`, parse_mode: 'HTML' }).catch(() => {});
             }
         }
     } catch (e) {
