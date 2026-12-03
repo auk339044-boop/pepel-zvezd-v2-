@@ -12,6 +12,7 @@ function tgCall(token, method, payload) {
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(200).send('Webhook active');
+    
     const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN;
     const TG_CHAT_ID = process.env.TG_CHAT_ID;
     const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -19,59 +20,47 @@ export default async function handler(req, res) {
 
     const update = req.body || {};
     const msg = update.message || update.edited_message;
+    
+    // Если это не текст или от бота - выходим
     if (!msg || !msg.text || (msg.from && msg.from.is_bot)) return res.status(200).json({ ok: true });
 
     const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
     const hostname = new URL(baseOrigin).hostname;
     const apiKey = SUPABASE_KEY.trim();
-    const token = TG_BOT_TOKEN.trim();
     const chatId = msg.chat.id;
     const threadId = msg.message_thread_id;
     const rawText = msg.text.trim();
 
-    // Проверяем, что пишут в нашу группу и в ветку
+    // Реагируем только на сообщения из нашей группы
     if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) {
         return res.status(200).json({ ok: true });
     }
 
     try {
-        // 1. Ищем тикет в базе по thread_id (приводим к строке и числу для надежности)
+        // Ищем тикет в базе по ID темы (thread_id)
         const findRes = await httpsRequest({
             hostname, port: 443,
             path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
             method: 'GET', family: 4, headers: { 'apikey': apiKey }
         });
         
-        let ticketInfo = null;
-        if (Array.isArray(findRes.data) && findRes.data.length > 0) {
-            ticketInfo = findRes.data[0];
-        } else {
-            // Если не нашли, пробуем найти по строковому значению (на случай если база хранит как текст)
-            const findStrRes = await httpsRequest({
-                hostname, port: 443,
-                path: `/rest/v1/ticket_messages?thread_id=eq.${encodeURIComponent(threadId)}&order=id.asc&limit=1`,
-                method: 'GET', family: 4, headers: { 'apikey': apiKey }
-            });
-            if (Array.isArray(findStrRes.data) && findStrRes.data.length > 0) {
-                ticketInfo = findStrRes.data[0];
-            }
-        }
-
-        // Если тикет так и не нашли (это сообщение из чистой Телеграммы, без сайта)
-        if (!ticketInfo) {
-            console.log('Тикет не найден (сообщение из ТГ). Пропускаем.');
+        // Если тема создана не через сайт, а просто руками в ТГ — пропускаем
+        if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
+            console.log('Тема не найдена в БД, пропускаем (сообщение из ТГ).');
             return res.status(200).json({ ok: true });
         }
+        
+        const ticketInfo = findRes.data[0];
 
-        // Игнорируем команды (/ban, /mute и т.д.)
+        // Игнорируем команды админа (/ban, /mute)
         if (rawText.startsWith('/')) {
             return res.status(200).json({ ok: true });
         }
 
-        // 2. Сохраняем ответ админа в базу
+        // Сохраняем ответ АДМИНА в базу
         const payload = JSON.stringify({
-            ticket_id: String(ticketInfo.ticket_id),
-            thread_id: Number(threadId),
+            ticket_id: String(ticketInfo.ticket_id), // Принудительно строка
+            thread_id: Number(threadId),            // Принудительно число
             sender: 'admin',
             message_text: rawText.slice(0, 1000)
         });
@@ -86,14 +75,15 @@ export default async function handler(req, res) {
             }
         }, payload);
 
+        // Проверяем, сохранилось ли
         if (dbRes.status >= 300) {
-            console.error('❌ Ошибка записи ответа в БД:', dbRes.status, dbRes.data);
+            console.error('❌ ОШИБКА БАЗЫ ДАННЫХ:', dbRes.status, dbRes.data);
         } else {
-            console.log('✅ Ответ админа успешно записан в БД для тикета', ticketInfo.ticket_id);
+            console.log('✅ УСПЕХ! Ответ админа сохранен в БД для тикета:', ticketInfo.ticket_id);
         }
 
     } catch (e) {
-        console.error('❌ Ошибка в вебхуке:', e.message);
+        console.error('Критическая ошибка вебхука:', e.message);
     }
 
     return res.status(200).json({ ok: true });
