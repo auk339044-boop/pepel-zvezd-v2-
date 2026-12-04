@@ -23,14 +23,17 @@ export default async function handler(req, res) {
     
     if (!msg || !msg.text || (msg.from && msg.from.is_bot)) return res.status(200).json({ ok: true });
 
+    const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
+    const hostname = new URL(baseOrigin).hostname;
     const apiKey = SUPABASE_KEY.trim();
     const token = TG_BOT_TOKEN.trim();
     const chatId = msg.chat.id;
     const threadId = msg.message_thread_id;
     const rawText = msg.text.trim();
+    const tgUserId = msg.from.id;
 
     // ==========================================================
-    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (АБСОЛЮТНО НЕЗАВИСИМО)
+    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ
     // ==========================================================
     if (chatId > 0) {
         if (rawText.startsWith('/')) {
@@ -39,33 +42,63 @@ export default async function handler(req, res) {
         }
 
         try {
-            const ticketId = Math.floor(1000000 + Math.random() * 9000000);
-            const topicTitle = `#${ticketId}`;
+            // 1. Ищем, есть ли уже ветка для этого пользователя
+            const contactRes = await httpsRequest({
+                hostname, port: 443,
+                path: `/rest/v1/tg_contacts?tg_user_id=eq.${tgUserId}&limit=1`,
+                method: 'GET', family: 4, headers: { 'apikey': apiKey }
+            });
+
+            let existingThreadId = null;
+            if (Array.isArray(contactRes.data) && contactRes.data.length > 0) {
+                existingThreadId = contactRes.data[0].thread_id;
+            }
+
             const safeText = escapeHTML(rawText.slice(0, 1000));
 
-            // Создаем тему в группе
-            const topicRes = await tgCall(token, 'createForumTopic', { chat_id: TG_CHAT_ID.trim(), name: topicTitle });
-            if (!topicRes.ok) return res.status(200).json({ ok: true });
+            // 2. Если ветка уже есть — пишем в нее, если нет — создаем новую
+            if (existingThreadId) {
+                // Ветка есть, пишем в нее
+                await tgCall(token, 'sendMessage', {
+                    chat_id: TG_CHAT_ID.trim(),
+                    message_thread_id: Number(existingThreadId),
+                    text: `📬 <b>Дополнение к обращению</b>\n\n${safeText}`,
+                    parse_mode: 'HTML'
+                });
+                return res.status(200).json({ ok: true });
+            } else {
+                // Ветки нет, создаем новую
+                const ticketId = Math.floor(1000000 + Math.random() * 9000000);
+                const topicTitle = `#${ticketId}`;
 
-            const newThreadId = topicRes.result.message_thread_id;
+                const topicRes = await tgCall(token, 'createForumTopic', { chat_id: TG_CHAT_ID.trim(), name: topicTitle });
+                if (!topicRes.ok) return res.status(200).json({ ok: true });
 
-            // Отправляем сообщение в тему (БЕЗ ID пользователя)
-            await tgCall(token, 'sendMessage', {
-                chat_id: TG_CHAT_ID.trim(),
-                message_thread_id: newThreadId,
-                text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n\n${safeText}`,
-                parse_mode: 'HTML'
-            });
+                const newThreadId = topicRes.result.message_thread_id;
 
-            // ВАЖНО: Мы НЕ ДЕЛАЕМ запросов к Supabase (базе данных)! 
-            // Вся информация остается только в Telegram.
+                // Отправляем сообщение в новую тему
+                await tgCall(token, 'sendMessage', {
+                    chat_id: TG_CHAT_ID.trim(),
+                    message_thread_id: newThreadId,
+                    text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n\n${safeText}`,
+                    parse_mode: 'HTML'
+                });
 
-            await tgCall(token, 'sendMessage', {
-                chat_id: chatId,
-                text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
-                parse_mode: 'HTML'
-            });
-            return res.status(200).json({ ok: true });
+                // Сохраняем связь пользователя и ветки в БД
+                const contactPayload = JSON.stringify({ tg_user_id: tgUserId, thread_id: Number(newThreadId) });
+                await httpsRequest({
+                    hostname, port: 443, path: '/rest/v1/tg_contacts', method: 'POST', family: 4,
+                    headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(contactPayload) }
+                }, contactPayload);
+
+                // Отправляем подтверждение пользователю
+                await tgCall(token, 'sendMessage', {
+                    chat_id: chatId,
+                    text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
+                    parse_mode: 'HTML'
+                });
+                return res.status(200).json({ ok: true });
+            }
         } catch (e) {
             console.error('Ошибка ЛС:', e);
             return res.status(200).json({ ok: true });
@@ -73,49 +106,33 @@ export default async function handler(req, res) {
     }
 
     // ==========================================================
-    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Ответ админа в тикет с сайта)
+    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Админ отвечает в тикет)
     // ==========================================================
     if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) return res.status(200).json({ ok: true });
 
-    // Если тема создана из Telegram (её нет в базе), мы просто ничего не делаем.
-    // Нам нужно только сохранить ответ, если тема пришла с сайта.
     try {
-        const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
-        const hostname = new URL(baseOrigin).hostname;
-
         const findRes = await httpsRequest({
             hostname, port: 443,
             path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
             method: 'GET', family: 4, headers: { 'apikey': apiKey }
         });
         
-        // Если тема не найдена в базе — значит, это тема из ТГ. Пропускаем.
-        if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
-            return res.status(200).json({ ok: true });
-        }
-        
+        if (!Array.isArray(findRes.data) || findRes.data.length === 0) return res.status(200).json({ ok: true });
         const ticketInfo = findRes.data[0];
 
-        // Игнорируем команды
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
-        // Сохраняем ответ админа в базу ТОЛЬКО для сайтовых тикетов
+        // Сохраняем ответ админа
         const payload = JSON.stringify({
             ticket_id: String(ticketInfo.ticket_id),
             thread_id: Number(threadId),
             sender: 'admin',
             message_text: rawText.slice(0, 1000)
         });
-        
-        const dbRes = await httpsRequest({
+        await httpsRequest({
             hostname, port: 443, path: '/rest/v1/ticket_messages', method: 'POST', family: 4,
-            headers: { 
-                'Content-Type': 'application/json', 'apikey': apiKey, 
-                'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload) 
-            }
+            headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload) }
         }, payload);
-
-        if (dbRes.status >= 300) console.error('❌ ОШИБКА ЗАПИСИ В БД:', dbRes.data);
 
     } catch (e) {
         console.error('Webhook error:', e.message);
