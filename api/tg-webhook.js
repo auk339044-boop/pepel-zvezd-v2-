@@ -30,85 +30,11 @@ export default async function handler(req, res) {
     const chatId = msg.chat.id;
     const threadId = msg.message_thread_id;
     const rawText = msg.text.trim();
-    const tgUserId = msg.from.id;
+    const lowerText = rawText.toLowerCase();
 
-    // ==========================================================
-    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ
-    // ==========================================================
-    if (chatId > 0) {
-        if (rawText.startsWith('/')) {
-            await tgCall(token, 'sendMessage', { chat_id: chatId, text: '👋 Привет! Напиши мне свой вопрос или отзыв, и администрация ответит тебе здесь.' });
-            return res.status(200).json({ ok: true });
-        }
-
-        try {
-            // 1. Ищем, есть ли уже ветка для этого пользователя
-            const contactRes = await httpsRequest({
-                hostname, port: 443,
-                path: `/rest/v1/tg_contacts?tg_user_id=eq.${tgUserId}&limit=1`,
-                method: 'GET', family: 4, headers: { 'apikey': apiKey }
-            });
-
-            let existingThreadId = null;
-            if (Array.isArray(contactRes.data) && contactRes.data.length > 0) {
-                existingThreadId = contactRes.data[0].thread_id;
-            }
-
-            const safeText = escapeHTML(rawText.slice(0, 1000));
-
-            // 2. Если ветка уже есть — пишем в нее, если нет — создаем новую
-            if (existingThreadId) {
-                // Ветка есть, пишем в нее
-                await tgCall(token, 'sendMessage', {
-                    chat_id: TG_CHAT_ID.trim(),
-                    message_thread_id: Number(existingThreadId),
-                    text: `📬 <b>Дополнение к обращению</b>\n\n${safeText}`,
-                    parse_mode: 'HTML'
-                });
-                return res.status(200).json({ ok: true });
-            } else {
-                // Ветки нет, создаем новую
-                const ticketId = Math.floor(1000000 + Math.random() * 9000000);
-                const topicTitle = `#${ticketId}`;
-
-                const topicRes = await tgCall(token, 'createForumTopic', { chat_id: TG_CHAT_ID.trim(), name: topicTitle });
-                if (!topicRes.ok) return res.status(200).json({ ok: true });
-
-                const newThreadId = topicRes.result.message_thread_id;
-
-                // Отправляем сообщение в новую тему
-                await tgCall(token, 'sendMessage', {
-                    chat_id: TG_CHAT_ID.trim(),
-                    message_thread_id: newThreadId,
-                    text: `📬 <b>Обращение ${topicTitle} (из Telegram)</b>\n\n${safeText}`,
-                    parse_mode: 'HTML'
-                });
-
-                // Сохраняем связь пользователя и ветки в БД
-                const contactPayload = JSON.stringify({ tg_user_id: tgUserId, thread_id: Number(newThreadId) });
-                await httpsRequest({
-                    hostname, port: 443, path: '/rest/v1/tg_contacts', method: 'POST', family: 4,
-                    headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(contactPayload) }
-                }, contactPayload);
-
-                // Отправляем подтверждение пользователю
-                await tgCall(token, 'sendMessage', {
-                    chat_id: chatId,
-                    text: `✅ <b>Ваше обращение принято!</b>\nНомер вашего тикета: <code>#${ticketId}</code>\nАдминистратор скоро ответит вам здесь.`,
-                    parse_mode: 'HTML'
-                });
-                return res.status(200).json({ ok: true });
-            }
-        } catch (e) {
-            console.error('Ошибка ЛС:', e);
-            return res.status(200).json({ ok: true });
-        }
-    }
-
-    // ==========================================================
-    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Админ отвечает в тикет)
-    // ==========================================================
-    if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) return res.status(200).json({ ok: true });
+    // Игнорируем сообщения из ЛС и без ветки
+    if (!threadId) return res.status(200).json({ ok: true });
+    if (String(chatId).trim() !== String(TG_CHAT_ID).trim()) return res.status(200).json({ ok: true });
 
     try {
         const findRes = await httpsRequest({
@@ -120,9 +46,33 @@ export default async function handler(req, res) {
         if (!Array.isArray(findRes.data) || findRes.data.length === 0) return res.status(200).json({ ok: true });
         const ticketInfo = findRes.data[0];
 
+        // Команды
+        if (lowerText.startsWith('/delete_chat')) {
+            await httpsRequest({
+                hostname, port: 443,
+                path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(ticketInfo.ticket_id)}`,
+                method: 'DELETE', family: 4, headers: { 'apikey': apiKey }
+            });
+            await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: '🗑 История диалога удалена.', parse_mode: 'HTML' });
+            await tgCall(token, 'deleteForumTopic', { chat_id: chatId, message_thread_id: threadId });
+            return res.status(200).json({ ok: true });
+        }
+
+        if (lowerText.startsWith('/ban')) {
+            if (!ticketInfo.device_hash || ticketInfo.device_hash === 'fp_fallback') return res.status(200).json({ ok: true });
+            const reason = rawText.slice(4).trim() || 'Бан';
+            const banPayload = JSON.stringify({ device_hash: ticketInfo.device_hash, reason, expires_at: null });
+            await httpsRequest({
+                hostname, port: 443, path: '/rest/v1/banned_devices?on_conflict=device_hash', method: 'POST', family: 4,
+                headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'resolution=merge-duplicates', 'Content-Length': Buffer.byteLength(banPayload) }
+            }, banPayload);
+            await tgCall(token, 'sendMessage', { chat_id: chatId, message_thread_id: threadId, text: `⛔️ Устройство забанено.`, parse_mode: 'HTML' });
+            return res.status(200).json({ ok: true });
+        }
+
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
-        // Сохраняем ответ админа
+        // Обычный ответ
         const payload = JSON.stringify({
             ticket_id: String(ticketInfo.ticket_id),
             thread_id: Number(threadId),
