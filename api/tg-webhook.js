@@ -23,8 +23,6 @@ export default async function handler(req, res) {
     
     if (!msg || !msg.text || (msg.from && msg.from.is_bot)) return res.status(200).json({ ok: true });
 
-    const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
-    const hostname = new URL(baseOrigin).hostname;
     const apiKey = SUPABASE_KEY.trim();
     const token = TG_BOT_TOKEN.trim();
     const chatId = msg.chat.id;
@@ -32,7 +30,7 @@ export default async function handler(req, res) {
     const rawText = msg.text.trim();
 
     // ==========================================================
-    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (Создаем новый тикет)
+    // ВЕТКА 1: ПОЛЬЗОВАТЕЛЬ ПИШЕТ БОТУ В ЛИЧКУ (АБСОЛЮТНО НЕЗАВИСИМО)
     // ==========================================================
     if (chatId > 0) {
         if (rawText.startsWith('/')) {
@@ -51,6 +49,7 @@ export default async function handler(req, res) {
 
             const newThreadId = topicRes.result.message_thread_id;
 
+            // Отправляем сообщение в тему (БЕЗ ID пользователя)
             await tgCall(token, 'sendMessage', {
                 chat_id: TG_CHAT_ID.trim(),
                 message_thread_id: newThreadId,
@@ -58,19 +57,8 @@ export default async function handler(req, res) {
                 parse_mode: 'HTML'
             });
 
-            // Сохраняем в базу Supabase, чтобы ответы не терялись
-            const initChatPayload = JSON.stringify({
-                ticket_id: String(ticketId),
-                thread_id: Number(newThreadId),
-                sender: 'user',
-                message_text: rawText.slice(0, 1000),
-                device_hash: `tg_${msg.from.id}`
-            });
-
-            await httpsRequest({
-                hostname, port: 443, path: '/rest/v1/ticket_messages', method: 'POST', family: 4,
-                headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(initChatPayload) }
-            }, initChatPayload);
+            // ВАЖНО: Мы НЕ ДЕЛАЕМ запросов к Supabase (базе данных)! 
+            // Вся информация остается только в Telegram.
 
             await tgCall(token, 'sendMessage', {
                 chat_id: chatId,
@@ -85,43 +73,50 @@ export default async function handler(req, res) {
     }
 
     // ==========================================================
-    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Админ отвечает в тикет)
+    // ВЕТКА 2: СООБЩЕНИЕ ИЗ ГРУППЫ (Ответ админа в тикет с сайта)
     // ==========================================================
     if (String(chatId).trim() !== String(TG_CHAT_ID).trim() || !threadId) return res.status(200).json({ ok: true });
 
+    // Если тема создана из Telegram (её нет в базе), мы просто ничего не делаем.
+    // Нам нужно только сохранить ответ, если тема пришла с сайта.
     try {
+        const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
+        const hostname = new URL(baseOrigin).hostname;
+
         const findRes = await httpsRequest({
             hostname, port: 443,
             path: `/rest/v1/ticket_messages?thread_id=eq.${threadId}&order=id.asc&limit=1`,
             method: 'GET', family: 4, headers: { 'apikey': apiKey }
         });
         
-        if (!Array.isArray(findRes.data) || findRes.data.length === 0) return res.status(200).json({ ok: true });
+        // Если тема не найдена в базе — значит, это тема из ТГ. Пропускаем.
+        if (!Array.isArray(findRes.data) || findRes.data.length === 0) {
+            return res.status(200).json({ ok: true });
+        }
+        
         const ticketInfo = findRes.data[0];
 
+        // Игнорируем команды
         if (rawText.startsWith('/')) return res.status(200).json({ ok: true });
 
-        // Сохраняем ответ админа
+        // Сохраняем ответ админа в базу ТОЛЬКО для сайтовых тикетов
         const payload = JSON.stringify({
             ticket_id: String(ticketInfo.ticket_id),
             thread_id: Number(threadId),
             sender: 'admin',
             message_text: rawText.slice(0, 1000)
         });
-        await httpsRequest({
+        
+        const dbRes = await httpsRequest({
             hostname, port: 443, path: '/rest/v1/ticket_messages', method: 'POST', family: 4,
-            headers: { 'Content-Type': 'application/json', 'apikey': apiKey, 'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload) }
+            headers: { 
+                'Content-Type': 'application/json', 'apikey': apiKey, 
+                'Prefer': 'return=minimal', 'Content-Length': Buffer.byteLength(payload) 
+            }
         }, payload);
 
-        // Отправляем ответ пользователю в ЛС (если тикет из ТГ)
-        if (ticketInfo.device_hash && String(ticketInfo.device_hash).startsWith('tg_')) {
-            const tgUserId = String(ticketInfo.device_hash).replace('tg_', '');
-            await tgCall(token, 'sendMessage', {
-                chat_id: tgUserId,
-                text: `💬 <b>Ответ администрации:</b>\n\n${escapeHTML(rawText)}`,
-                parse_mode: 'HTML'
-            }).catch(() => {});
-        }
+        if (dbRes.status >= 300) console.error('❌ ОШИБКА ЗАПИСИ В БД:', dbRes.data);
+
     } catch (e) {
         console.error('Webhook error:', e.message);
     }
