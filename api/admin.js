@@ -1,5 +1,26 @@
+import https from 'https';
 import crypto from 'crypto';
-import { httpsRequest, sanitizeUrl, getCachedSettings, setCachedSettings, clearSettingsCache } from './_utils.js';
+
+const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10 });
+
+function httpsRequest(options, payloadStr = null) {
+    return new Promise((resolve, reject) => {
+        const req = https.request({ ...options, agent: keepAliveAgent }, (res) => {
+            let data = '';
+            res.on('data', (chunk) => { data += chunk; });
+            res.on('end', () => {
+                try {
+                    resolve({ status: res.statusCode, data: data ? JSON.parse(data) : {} });
+                } catch (e) {
+                    resolve({ status: res.statusCode, data: {} });
+                }
+            });
+        });
+        req.on('error', (err) => reject(err));
+        if (payloadStr) req.write(payloadStr);
+        req.end();
+    });
+}
 
 function safeComparePassword(inputPwd, actualPwd) {
     if (!inputPwd || !actualPwd) return false;
@@ -18,9 +39,11 @@ async function writeSecurityLog(hostname, apiKey, eventType, ip, deviceHash, det
             details: String(details || '').slice(0, 500)
         });
         await httpsRequest({
-            hostname, port: 443,
+            hostname: hostname,
+            port: 443,
             path: '/rest/v1/security_logs',
-            method: 'POST', family: 4,
+            method: 'POST',
+            family: 4,
             headers: {
                 'Content-Type': 'application/json',
                 'apikey': apiKey,
@@ -31,45 +54,33 @@ async function writeSecurityLog(hostname, apiKey, eventType, ip, deviceHash, det
     } catch (e) {}
 }
 
-// Anti-Bruteforce
-const loginAttempts = new Map();
-const MAX_ATTEMPTS = 5;
-const LOCKOUT_MS = 15 * 60 * 1000;
-
 export default async function handler(req, res) {
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_KEY = process.env.SUPABASE_KEY;
     const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
     const TG_BOT_TOKEN = process.env.TG_BOT_TOKEN;
     const TG_CHAT_ID = process.env.TG_CHAT_ID;
-    const TG_WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET || 'default_secret_change_me';
 
     if (req.method === 'GET') {
-        if (!SUPABASE_URL || !SUPABASE_KEY) {
-            return res.status(200).json({ banner_text: '', maintenance_mode: false });
-        }
-        const cached = getCachedSettings();
-        if (cached) return res.status(200).json(cached);
-
+        if (!SUPABASE_URL || !SUPABASE_KEY) return res.status(200).json({ banner_text: '', maintenance_mode: false });
         try {
             const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
             const setRes = await httpsRequest({
                 hostname: new URL(baseOrigin).hostname,
                 port: 443,
                 path: '/rest/v1/portal_settings?id=eq.1&select=banner_text,maintenance_mode,links_json,countdown_title,countdown_target',
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': SUPABASE_KEY.trim() }
             });
             const row = (Array.isArray(setRes.data) && setRes.data.length > 0) ? setRes.data.shift() : {};
-            const publicData = {
+            return res.status(200).json({
                 banner_text: row.banner_text || '',
                 maintenance_mode: Boolean(row.maintenance_mode),
                 links_json: Array.isArray(row.links_json) ? row.links_json : null,
                 countdown_title: row.countdown_title || '',
                 countdown_target: row.countdown_target || ''
-            };
-            setCachedSettings(publicData);
-            return res.status(200).json(publicData);
+            });
         } catch (e) {
             return res.status(200).json({ banner_text: '', maintenance_mode: false });
         }
@@ -80,7 +91,7 @@ export default async function handler(req, res) {
     const { password, action, deviceHash, subnet, noteText, ticketId, text, bannerText, maintenanceMode, linksJson, countdownTitle, countdownTarget } = body;
 
     if (!SUPABASE_URL || !SUPABASE_KEY || !ADMIN_PASSWORD) {
-        return res.status(500).json({ ok: false, error: 'Переменные окружения не настроены' });
+        return res.status(500).json({ ok: false, error: 'Переменные окружения не настроены на Vercel' });
     }
 
     const baseOrigin = new URL(SUPABASE_URL.trim()).origin;
@@ -89,48 +100,38 @@ export default async function handler(req, res) {
     const rawIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
     const clientIp = String(rawIp).split(',').shift().trim();
 
-    // Anti-Bruteforce
-    const attempts = loginAttempts.get(clientIp) || { count: 0, lockedUntil: 0 };
-    if (Date.now() < attempts.lockedUntil) {
-        return res.status(429).json({ ok: false, error: 'Слишком много попыток. Подождите 15 минут.' });
-    }
-
     if (!safeComparePassword(password, ADMIN_PASSWORD)) {
-        attempts.count++;
-        if (attempts.count >= MAX_ATTEMPTS) attempts.lockedUntil = Date.now() + LOCKOUT_MS;
-        loginAttempts.set(clientIp, attempts);
         await writeSecurityLog(hostname, apiKey, 'failed_login', clientIp, null, 'Неверный пароль в админ-панель');
         return res.status(403).json({ ok: false, error: 'Неверный пароль' });
     }
-    loginAttempts.delete(clientIp);
 
     try {
         if (action === 'stats') {
             const statsRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/visitors_analytics?select=*&limit=150',
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             return res.status(200).json({ ok: true, devices: Array.isArray(statsRes.data) ? statsRes.data : [] });
         }
 
         if ((action === 'ban' || action === 'shadowban') && deviceHash) {
-            const cleanHash = String(deviceHash).trim();
-            if (!cleanHash || cleanHash === 'null' || cleanHash === 'undefined' || cleanHash === 'fp_fallback') {
-                return res.status(400).json({ ok: false, error: 'Невозможно забанить: неверный Hardware ID' });
-            }
             const isShadow = action === 'shadowban';
             const banPayload = JSON.stringify({
-                device_hash: cleanHash,
+                device_hash: String(deviceHash).trim(),
                 reason: isShadow ? 'Теневой бан' : 'Заблокировано из админ-панели',
                 expires_at: null,
                 is_shadow: isShadow
             });
             const banRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/banned_devices?on_conflict=device_hash',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -138,19 +139,17 @@ export default async function handler(req, res) {
                     'Content-Length': Buffer.byteLength(banPayload)
                 }
             }, banPayload);
-            if (banRes.status >= 300) {
-                await writeSecurityLog(hostname, apiKey, 'db_error', clientIp, cleanHash, JSON.stringify(banRes.data));
-                return res.status(400).json({ ok: false, error: 'Ошибка БД при бане', details: banRes.data });
-            }
-            await writeSecurityLog(hostname, apiKey, action, clientIp, cleanHash, isShadow ? 'Выдан теневой бан' : 'Устройство заблокировано');
-            return res.status(200).json({ ok: true });
+            await writeSecurityLog(hostname, apiKey, action, clientIp, deviceHash, isShadow ? 'Выдан теневой бан' : 'Устройство заблокировано');
+            return res.status(200).json({ ok: banRes.status < 300, status: banRes.status, data: banRes.data });
         }
 
         if (action === 'unban' && deviceHash) {
             const unbanRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: `/rest/v1/banned_devices?device_hash=eq.${encodeURIComponent(String(deviceHash).trim())}`,
-                method: 'DELETE', family: 4,
+                method: 'DELETE',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             await writeSecurityLog(hostname, apiKey, 'unban', clientIp, deviceHash, 'Блокировка снята');
@@ -158,11 +157,16 @@ export default async function handler(req, res) {
         }
 
         if (action === 'ban_subnet' && subnet) {
-            const subPayload = JSON.stringify({ subnet: String(subnet).trim(), reason: 'Блокировка подсети провайдера' });
+            const subPayload = JSON.stringify({
+                subnet: String(subnet).trim(),
+                reason: 'Блокировка подсети провайдера'
+            });
             const subRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/banned_subnets?on_conflict=subnet',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -176,9 +180,11 @@ export default async function handler(req, res) {
 
         if (action === 'unban_subnet' && subnet) {
             const unsubRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: `/rest/v1/banned_subnets?subnet=eq.${encodeURIComponent(String(subnet).trim())}`,
-                method: 'DELETE', family: 4,
+                method: 'DELETE',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             await writeSecurityLog(hostname, apiKey, 'unban_subnet', clientIp, deviceHash, 'Разблокирована подсеть ' + subnet);
@@ -191,9 +197,11 @@ export default async function handler(req, res) {
                 note_text: String(noteText || '').trim().slice(0, 300)
             });
             const noteRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/device_notes?on_conflict=device_hash',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -206,9 +214,11 @@ export default async function handler(req, res) {
 
         if (action === 'tickets') {
             const tRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/ticket_messages?select=*&order=created_at.desc&limit=80',
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             return res.status(200).json({ ok: true, messages: Array.isArray(tRes.data) ? tRes.data : [] });
@@ -222,9 +232,11 @@ export default async function handler(req, res) {
                 message_text: cleanReply
             });
             await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/ticket_messages',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -234,9 +246,11 @@ export default async function handler(req, res) {
             }, savePayload);
 
             const findRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: `/rest/v1/ticket_messages?ticket_id=eq.${encodeURIComponent(String(ticketId).trim())}&thread_id=not.is.null&limit=1`,
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             if (Array.isArray(findRes.data) && findRes.data.length > 0 && TG_BOT_TOKEN && TG_CHAT_ID) {
@@ -247,9 +261,11 @@ export default async function handler(req, res) {
                     parse_mode: 'HTML'
                 });
                 await httpsRequest({
-                    hostname: 'api.telegram.org', port: 443,
+                    hostname: 'api.telegram.org',
+                    port: 443,
                     path: `/bot${TG_BOT_TOKEN.trim()}/sendMessage`,
-                    method: 'POST', family: 4,
+                    method: 'POST',
+                    family: 4,
                     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(tgPayload) }
                 }, tgPayload).catch(() => {});
             }
@@ -258,25 +274,19 @@ export default async function handler(req, res) {
 
         if (action === 'logs') {
             const lRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/security_logs?select=*&order=created_at.desc&limit=60',
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             return res.status(200).json({ ok: true, logs: Array.isArray(lRes.data) ? lRes.data : [] });
         }
 
         if (action === 'save_settings') {
-            const finalCountdownTarget = (countdownTarget && String(countdownTarget).trim() !== '')
-                ? String(countdownTarget).trim()
-                : null;
-
-            const sanitizedLinks = Array.isArray(linksJson)
-                ? linksJson.map(l => ({
-                    title: String(l.title || '').trim().slice(0, 50),
-                    url: sanitizeUrl(l.url),
-                    is_main: Boolean(l.is_main)
-                })).filter(l => l.title && l.url !== '#')
+            const finalCountdownTarget = (countdownTarget && String(countdownTarget).trim() !== '') 
+                ? String(countdownTarget).trim() 
                 : null;
 
             const setPayload = JSON.stringify({
@@ -285,12 +295,14 @@ export default async function handler(req, res) {
                 maintenance_mode: Boolean(maintenanceMode),
                 countdown_title: String(countdownTitle || '').trim().slice(0, 100),
                 countdown_target: finalCountdownTarget,
-                links_json: sanitizedLinks
+                links_json: Array.isArray(linksJson) ? linksJson : null
             });
             const sRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/portal_settings?on_conflict=id',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -298,16 +310,17 @@ export default async function handler(req, res) {
                     'Content-Length': Buffer.byteLength(setPayload)
                 }
             }, setPayload);
-            if (sRes.status < 300) clearSettingsCache();
             return res.status(200).json({ ok: sRes.status < 300 });
         }
 
         if (action === 'health') {
             const t0 = Date.now();
             const dbTest = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/visitors?select=id&limit=1',
-                method: 'GET', family: 4,
+                method: 'GET',
+                family: 4,
                 headers: { 'apikey': apiKey }
             });
             const latency = Date.now() - t0;
@@ -325,26 +338,40 @@ export default async function handler(req, res) {
         if (action === 'fix_webhook' && TG_BOT_TOKEN) {
             const host = req.headers['x-forwarded-host'] || req.headers.host;
             const whUrl = `https://${host}/api/tg-webhook`;
-            const whPayload = JSON.stringify({
-                url: whUrl,
-                allowed_updates: ['message'],
-                secret_token: TG_WEBHOOK_SECRET
-            });
+            
+            // Очищаем токен от возможных пробелов
+            const cleanToken = TG_BOT_TOKEN.trim();
+            
+            const whPayload = JSON.stringify({ url: whUrl, allowed_updates: ['message'] });
+            
+            console.log(`Привязка вебхука к ${whUrl} (токен: ${cleanToken.substring(0, 5)}...)`);
+            
             const setWh = await httpsRequest({
-                hostname: 'api.telegram.org', port: 443,
-                path: `/bot${TG_BOT_TOKEN.trim()}/setWebhook`,
-                method: 'POST', family: 4,
+                hostname: 'api.telegram.org',
+                port: 443,
+                path: `/bot${cleanToken}/setWebhook`,
+                method: 'POST',
+                family: 4,
                 headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(whPayload) }
             }, whPayload);
-            return res.status(200).json(setWh.data);
+            
+            if (!setWh.data || !setWh.data.ok) {
+                const errMsg = setWh.data && setWh.data.description ? setWh.data.description : 'Telegram отклонил запрос';
+                console.error('Ошибка привязки вебхука:', errMsg);
+                return res.status(200).json({ ok: false, error: errMsg });
+            }
+            
+            return res.status(200).json({ ok: true, description: 'Webhook успешно обновлен' });
         }
 
         if (action === 'cleanup') {
             const rpcPayload = JSON.stringify({ days_keep: 14 });
             const cleanRes = await httpsRequest({
-                hostname, port: 443,
+                hostname: hostname,
+                port: 443,
                 path: '/rest/v1/rpc/cleanup_old_records',
-                method: 'POST', family: 4,
+                method: 'POST',
+                family: 4,
                 headers: {
                     'Content-Type': 'application/json',
                     'apikey': apiKey,
@@ -356,7 +383,6 @@ export default async function handler(req, res) {
 
         return res.status(400).json({ ok: false, error: 'Неизвестная команда: ' + action });
     } catch (e) {
-        await writeSecurityLog(hostname, apiKey, 'server_error', clientIp, null, e.message);
         return res.status(500).json({ ok: false, error: e.message });
     }
 }
